@@ -570,7 +570,8 @@ git 훅(`.githooks/`)은 `pnpm install`의 `prepare`가 `core.hooksPath`로 켭�
 `pre-commit`은 `main` 직접 커밋을, `commit-msg`는 홈 경로 등 개인 환경 데이터가 든 메시지를 거부합니다.
 로컬 전용이라 `git commit --no-verify`로 우회되므로, CI가 PR 커밋 메시지를 같은 판정으로 다시 검사합니다.
 신뢰 절충: 훅은 체크아웃한 브랜치의 것이 실행됩니다. 신뢰하지 않는 브랜치를 받아 볼 때는 설치와 커밋을 하지 않거나 `git -c core.hooksPath=/dev/null commit ...`으로 훅을 끄세요.
-실제 강제는 CI 검사가 합니다(`prepare`는 이미 다른 `core.hooksPath`가 있으면 덮어쓰지 않습니다).
+CI가 다시 검사하는 것은 PR 커밋 메시지뿐입니다. `main` 직접 커밋을 막는 것은 CI가 아니라 저장소의 브랜치 보호 설정의 몫입니다
+(`prepare`는 이미 다른 `core.hooksPath`가 있으면 덮어쓰지 않습니다).
 한계: 러너에서는 이 머신의 홈 경로·호스트명 리터럴이 러너 값으로 바뀌어 홈 경로 **형태** 패턴만 작동합니다.
 
 유료 릴리스 게이트는 별도이며 기본 실행에서 제외됩니다:

@@ -31,8 +31,10 @@
   - 파급: `scan`이 `account_uploads` 항목을 "generation이 음이 아닌 정수가 아니다"로 번들 편입 거부했다 — CLI 형식 변경이 아니라
     이 머신에 처음 생긴 설치 형태였고, 부재를 값 오류와 같은 분기로 뭉갠 것이 결함이었다(안전 원칙 7). `generation`이 없고 kind가
     `account_uploads`일 때만 `<name>`을 쓰고, 그 밖의 부재 조합은 조합을 적어 거부한다(`probe/sources/plugins.ts` `syncedDirSegment`).
-    수정 뒤 실제 `scan`의 거부 경고 2→0(참고 경고는 그대로).
-  - 미측정: `generation` 없는 `anthropic_catalog`, `generation` 있는 `account_uploads` 조합(관찰된 적 없음 — 거부로 고정).
+    수정 뒤 실제 `scan`에서 synced 거부 경고는 전부 해소됐다(참고 경고는 그대로).
+  - 미측정: `generation` 없는 `anthropic_catalog`, `generation` 있는 `account_uploads` 조합(관찰된 적 없음 — 둘 다 조합을 적어 거부한다).
+    kind 일치를 무조건 요구하지는 않는다 — 이전 CLI의 manifest는 `{name, generation}`뿐이라 kind 없는 `generation` 항목은 `<name>~g<N>`을 쓴다.
+    조립한 경로가 디렉터리가 아니면(같은 이름의 파일) 설치 경로로 받지 않는다.
   - 후속 후보: **synced 자산의 `source_ref`(머신 독립 필드)가 CLI 버전·세대마다 흔들린다.** `probe`가 `plugin list`의 `installPath`로
     `source_ref`를 만들므로 2.1.284 머신은 계정 디렉터리, 2.1.353 머신은 `<name>~g<N>`을 내고 세대가 오를 때마다 바뀐다 — 같은
     자산의 머신 독립 값이 머신·세대마다 달라진다. 이번에는 고치지 않았다.
@@ -81,7 +83,7 @@
     거부해 `scan`이 멈춘다 — 테스트로만 고정). builtin을 사용자가 끄거나 켰을 때 설정에 어떻게 기록되는지.
   - 후속 후보: **builtin을 자산으로 포함할지**(포함하면 Installation 스코프 신설과 번들 수집·`gen` 처방 분기가 필요하다).
   - 후속 후보: run-log의 영속 `counts`에 builtin 제외 건수를 남길지(지금은 `scan` 요약에만 있어 실행 기록에서는 안 보인다).
-  - **`enabledPlugins`의 `@builtin` 키 — 0건(2026-12-25, 수동 관찰).** 관측: user `settings.json`·`settings.local.json`과
+  - **`enabledPlugins`에 `@builtin` 키가 없었다(2026-12-25, 수동 관찰).** 관측: user `settings.json`·`settings.local.json`과
     `~/.claude.json`의 프로젝트마다 `.claude/settings*.json`을 읽어 키 접미사만 셌다. `defaultEnabled:false`인 builtin이 꺼진 채로도
     설정에는 아무것도 없었다 — 기본 상태는 기록되지 않는다(사용자가 켜고 끈 뒤의 기록은 여전히 미측정). 코드 축: `enabledPlugins`와
     `pluginUsage`는 자산 id로 **조회만** 하고 키 집합을 자산과 대조하는 자리가 없어(`verify ac1`은 레지스트리·manifest 대조) 키가
@@ -89,7 +91,7 @@
     쓰인 내장 플러그인의 흔적이다(아래).
   - **CLI 내장 플러그인이 `plugin list` 밖에서 MCP 서버를 제공한다(2026-12-25, 관찰).** 관측: 이 머신의 Claude Code 세션 도구 목록에
     내장 플러그인이 등록한 MCP 서버가 있었는데, 그 플러그인은 `plugin list --json`(ctk env·세션 env 모두)에 없고 `pluginUsage`에만
-    `@builtin` 키로 있었다. 목록 안의 builtin은 `mcpServers`가 0건이었다. 파급: ctk의 MCP 출처 넷(user·local·`.mcp.json`·플러그인 번들)
+    `@builtin` 키로 있었다. 목록 안의 builtin에는 `mcpServers`가 없었다. 파급: ctk의 MCP 출처 넷(user·local·`.mcp.json`·플러그인 번들)
     어디에도 잡히지 않아 그 서버의 상시 비용은 ctk에서 보이지 않는다. 후속 후보(이름은 적지 않는다 — 계정·세션에 따라 다르다).
   - 미측정: 사용자 마켓플레이스 이름이 `builtin`인 경우는 여전히 관찰 불가(위 항목).
   - `mcpServerNamespace`는 2.1.353에서 `mcpServers`와 양방향으로 동반했지만, 스키마는 "namespace가 있으면 `mcpServers`도
@@ -1746,7 +1748,7 @@ pid 키 리스 파일 등 **닿지 않는 축**을 예견해 뒀다). **순수 �
 - **관측 방법**: 카탈로그 인덱스를 `buildTupleIndex`에 태워 두 축의 후보 수를 나란히 센다
   (`packages/core/src/workflow-doc/index-3tuple.ts`). 키 문자열을 하드코딩하지 않고 `tupleKey()`를 거친다.
 - **파급**: 2튜플로 짰다면 첫 `--check`가 `ambiguous`로 **exit 3**이 되어 커맨드가 아예 못 돈다.
-  충돌 상대가 하필 그 문서의 「쓰지 않는 것」 절이 명시한 플러그인들이다.
+  충돌 상대가 하필 그 문서가 지금의 「워크플로우 플러그인 — 제약 없음」 절 이전에 금지 목록으로 적어 두던 플러그인들이다.
   ⚠️ **정본(ROADMAP·계획서)이 "19건은 2튜플로 붙는다"고 적고 있었다** — 그 수는 플러그인 축으로
   이미 필터한 뒤의 값이었다. **착수 전에 정본의 전제를 코드로 확인한다**가 여기서 값을 했다.
 - **선례**: `packages/core/src/usage/subagent-resolve.ts`(B4-b)가 같은 문제를 먼저 풀었다 —
