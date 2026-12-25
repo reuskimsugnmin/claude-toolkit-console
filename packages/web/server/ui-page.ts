@@ -1348,12 +1348,6 @@ function renderDetailActions(asset) {
   if (row.childNodes.length > 0) host.appendChild(row);
 }
 
-const QUALITY_TEXT = {
-  no_measured_assets: "점유가 측정된 자산이 없다",
-  all_measured_are_zero: "점유가 측정된 자산이 전부 0토큰이다",
-  only_other_tokenizer: "점유 값이 전부 다른 토크나이저 모델로 잰 것이라 비교할 수 없다",
-};
-
 function renderUsage() {
   const u = VM.usage;
   const banner = $("usage-banner");
@@ -1361,13 +1355,8 @@ function renderUsage() {
   if (!u.ranking_quality.is_meaningful) {
     const div = document.createElement("div");
     div.className = "banner";
-    div.textContent = "이 순위는 아직 결론이 될 수 없다 — " +
-      (QUALITY_TEXT[u.ranking_quality.reason] || u.ranking_quality.reason) +
-      " (측정 " + u.ranking_quality.measured_count + "건 · 미측정 " + u.ranking_quality.unmeasured_count +
-      "건 · 다른 토크나이저 " + u.ranking_quality.tokenizer_mismatch_count + "건). " +
-      (u.ranking_quality.reason === "only_other_tokenizer"
-        ? "카탈로그 설정의 tokenizer_model로 ctk measure를 다시 돌리면 비교할 수 있다."
-        : "ctk measure에 count_tokens 크레덴셜이 필요하다.");
+    // 사유·처방 문구는 뷰모델이 싣는다(core 단일 관문) — 여기에 사본을 두면 한쪽만 고쳐진다.
+    div.textContent = "이 순위는 아직 결론이 될 수 없다 — " + u.ranking_quality.why + ". " + u.ranking_quality.remedy;
     banner.appendChild(div);
   }
 

@@ -7,10 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runInit } from "../src/commands/init.js";
 import { runScan } from "../src/commands/scan.js";
 import { measurementFailureHint, runMeasure } from "../src/commands/measure.js";
-import { assessRankingQuality, type OccupancyValue } from "@ctk/core";
+import { assessRankingQuality, DEFAULT_TOKENIZER_MODEL, type OccupancyValue } from "@ctk/core";
 import { runUsage } from "../src/commands/usage.js";
 import { runDoctorSubagentAttribution } from "../src/commands/doctor.js";
 import { readLocalConfig } from "../src/local-config.js";
+import { listAllOccupancy } from "@ctk/sync";
 import { resolveHomeContext, type SpawnClaudeResult } from "@ctk/probe";
 
 /**
@@ -238,14 +239,29 @@ describe("cli — ctk measure / ctk usage 왕복 (Step 3)", () => {
   it("판정기는 `core`의 것을 그대로 쓴다 — 두 경로가 각자 판정하면 어긋난다", async () => {
     await runMeasure({ noCredentialsOk: true, countTokensFn: noCredentials });
     const report = runUsage({ unusedExpensive: 5 });
-    // web 경로(`buildConsoleViewModel`)와 같은 함수를 통과한 값이어야 한다.
-    expect(report.rankingQuality).toEqual(
-      assessRankingQuality(
-        report.rows.map((r) => r.idle_tokens),
-        report.excludedUnmeasuredAssetIds.length,
-        report.excludedTokenizerMismatchAssetIds.length,
-      ),
-    );
+    // web 경로(`buildConsoleViewModel`)와 같은 함수·같은 입력(occupancy 전체)을 통과한 값이어야 한다.
+    const catalogPath = readLocalConfig(resolveHomeContext())?.catalog_path ?? "";
+    expect(report.rankingQuality).toEqual(assessRankingQuality(listAllOccupancy(catalogPath), DEFAULT_TOKENIZER_MODEL));
+  });
+
+  it("순위 상한이 모집단보다 작아도 자격 판정의 measured_count는 잘리지 않는다", async () => {
+    // 비교 가능한 자산을 상한(1)보다 많이 만든다 — 스킬 하나를 더 등록하고 현재 모델 값으로 잰다.
+    const extra = path.join(ctkHome, ".claude", "skills", "second-skill");
+    mkdirSync(extra, { recursive: true });
+    writeFileSync(path.join(extra, "SKILL.md"), "---\nname: second-skill\ndescription: 합성 스킬\n---\n\n# second\n", "utf8");
+    await runScan({ spawnFn: emptyPluginList });
+    const measuredNow = async (): Promise<OccupancyValue> => ({
+      state: "measured",
+      value_tokens: 40,
+      tokenizer_model: DEFAULT_TOKENIZER_MODEL,
+      measured_at: new Date().toISOString(),
+    });
+    await runMeasure({ countTokensFn: measuredNow });
+
+    const report = runUsage({ unusedExpensive: 1 });
+    expect(report.rows).toHaveLength(1);
+    expect(report.rankingQuality.measured_count).toBeGreaterThanOrEqual(2);
+    expect(report.rankingQuality.measured_count).toBeGreaterThan(report.rows.length);
   });
 
   it("credential_missing 사유 없이 크레덴셜 부재 상태로 실행하면(--no-credentials-ok 없이) 거부된다(AC-4.5)", async () => {

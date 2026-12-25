@@ -140,14 +140,15 @@ export function runUsage(options: { unusedExpensive: number }): UsageReport {
   const localConfig = readLocalConfig(home);
   if (localConfig === null) throw new CatalogNotInitializedError();
   const catalogPath = localConfig.catalog_path;
+  // 판정할 수 없는 상태면 쓰기(machine id 생성)보다 먼저 끝낸다.
+  const catalogConfig = readCatalogConfig(catalogPath);
+  if (catalogConfig === null) throw new CatalogNotInitializedError();
   const machine = readOrCreateMachineIdentity(home, "local-machine");
 
   const latest = findLatestMeasureSnapshot(catalogPath, machine.machine_id);
   if (latest === null) throw new NoMeasurementError();
 
   const occupancy = listAllOccupancy(catalogPath);
-  const catalogConfig = readCatalogConfig(catalogPath);
-  if (catalogConfig === null) throw new CatalogNotInitializedError();
   const { ranked, excludedUnmeasuredAssetIds, excludedTokenizerMismatchAssetIds } = rankUnusedExpensive({
     usage: latest.usageMetrics,
     occupancy,
@@ -156,11 +157,8 @@ export function runUsage(options: { unusedExpensive: number }): UsageReport {
   });
 
   const transcriptFilesParsed = findLatestMeasureTranscriptFileCount(catalogPath, machine.machine_id);
-  const rankingQuality = assessRankingQuality(
-    ranked.map((r) => r.idle_tokens),
-    excludedUnmeasuredAssetIds.length,
-    excludedTokenizerMismatchAssetIds.length,
-  );
+  // 자격은 상한으로 잘린 `ranked`가 아니라 occupancy 전체로 판정한다 — 웹 뷰모델과 같은 함수·같은 입력.
+  const rankingQuality = assessRankingQuality(occupancy, catalogConfig.tokenizer_model);
   const rows: UsageReportRow[] = ranked.map((r) => ({
     ...r,
     snapshot_id: latest.snapshotId,

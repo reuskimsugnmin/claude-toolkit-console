@@ -149,6 +149,11 @@ export interface RankingQualityView {
   tokenizer_mismatch_count: number;
   is_meaningful: boolean;
   reason: RankingQualityReason;
+  /** 사람에게 보일 사유 문장(건수 포함). CLI·웹이 이 값을 그대로 쓴다 — 표현 계층에 문구 사본을 두지 않는다. */
+  why: string;
+  /** 사유별 처방. 사유마다 다르다(안전 원칙 7): 다른 토크나이저 값뿐이면 크레덴셜이 아니라 재측정이다.
+   * 터미널과 브라우저(`textContent`)에 그대로 찍히므로 마크다운 기호 없는 평문이다. */
+  remedy: string;
 }
 
 export interface UsageView {
@@ -164,42 +169,57 @@ export interface UsageView {
 }
 
 /**
- * `measuredIdleTokens`는 **순위 상한으로 잘리기 전** 전체 measured 자산의 idle 값이어야 한다 —
- * 상위 N개만 보면 N개가 우연히 0일 때와 전체가 0일 때를 구분하지 못한다.
+ * 순위 자격의 **단일 관문**. 모집단은 `occupancy` 전체다 — 순위 상한으로 잘린 행을 넘기면 상위 N개가 우연히 0일 때와
+ * 전체가 0일 때를 구분하지 못하고 `measured_count`도 잘린다. 그래서 잘린 순위를 받는 입력 자체를 두지 않는다.
+ * 비교 가능 여부는 순위와 같은 `idleRankability`로 가른다. CLI(`ctk usage`)와 웹 뷰모델이 이 함수 하나를 쓴다.
  */
-export function assessRankingQuality(
-  measuredIdleTokens: readonly number[],
-  unmeasuredCount: number,
-  tokenizerMismatchCount: number,
-): RankingQualityView {
-  const measuredCount = measuredIdleTokens.length;
-  const counts = { measured_count: measuredCount, unmeasured_count: unmeasuredCount, tokenizer_mismatch_count: tokenizerMismatchCount };
-  if (measuredCount === 0) {
-    // 다른 모델로 잰 값만 있으면 "측정이 없다"가 아니다 — 처방이 재측정이다(안전 원칙 7).
-    return { ...counts, is_meaningful: false, reason: tokenizerMismatchCount > 0 ? "only_other_tokenizer" : "no_measured_assets" };
+export function assessRankingQuality(occupancy: readonly Occupancy[], tokenizerModel: string): RankingQualityView {
+  const comparableIdleTokens: number[] = [];
+  let unmeasuredCount = 0;
+  let tokenizerMismatchCount = 0;
+  for (const o of occupancy) {
+    const rankability = idleRankability(o.idle, tokenizerModel);
+    if (rankability === "unmeasured") unmeasuredCount += 1;
+    else if (rankability === "tokenizer_mismatch") tokenizerMismatchCount += 1;
+    else if (o.idle.state === "measured") comparableIdleTokens.push(o.idle.value_tokens);
   }
-  if (measuredIdleTokens.every((tokens) => tokens === 0)) return { ...counts, is_meaningful: false, reason: "all_measured_are_zero" };
-  return { ...counts, is_meaningful: true, reason: "ok" };
+  const measuredCount = comparableIdleTokens.length;
+  const reason: RankingQualityReason =
+    measuredCount === 0
+      ? // 다른 모델로 잰 값만 있으면 "측정이 없다"가 아니다 — 처방이 재측정이다(안전 원칙 7).
+        tokenizerMismatchCount > 0
+        ? "only_other_tokenizer"
+        : "no_measured_assets"
+      : comparableIdleTokens.every((tokens) => tokens === 0)
+        ? "all_measured_are_zero"
+        : "ok";
+  const counts = { measured_count: measuredCount, unmeasured_count: unmeasuredCount, tokenizer_mismatch_count: tokenizerMismatchCount };
+  return { ...counts, is_meaningful: reason === "ok", reason, ...describeRankingQuality(reason, counts) };
 }
 
-/**
- * 자격 없는 순위를 사람에게 말하는 문구 — CLI 두 경로(`usage`·`web --export-view-model`)가 사본 없이 같이 쓴다.
- * 사유마다 처방이 다르다(안전 원칙 7): 다른 토크나이저 값뿐이면 크레덴셜이 아니라 재측정이다.
- */
-export function describeRankingQuality(quality: RankingQualityView): { why: string; remedy: string } {
+/** 자격 없는 순위를 사람에게 말하는 문구. `assessRankingQuality`만 부른다 — 결과의 `why`·`remedy`로 나간다. */
+function describeRankingQuality(
+  reason: RankingQualityReason,
+  counts: Pick<RankingQualityView, "measured_count" | "unmeasured_count" | "tokenizer_mismatch_count">,
+): { why: string; remedy: string } {
   const why =
-    quality.reason === "no_measured_assets"
+    reason === "no_measured_assets"
       ? "점유가 측정된 자산이 없다"
-      : quality.reason === "only_other_tokenizer"
+      : reason === "only_other_tokenizer"
         ? "점유 값이 전부 다른 토크나이저 모델로 잰 것이라 비교할 수 없다"
-        : quality.reason === "all_measured_are_zero"
-          ? `점유가 측정된 ${quality.measured_count}건이 전부 0토큰이다`
+        : reason === "all_measured_are_zero"
+          ? "점유가 측정된 자산이 전부 0토큰이다"
           : "순위를 결론으로 쓸 수 있다";
   const remedy =
-    quality.reason === "only_other_tokenizer"
-      ? "카탈로그 설정의 `tokenizer_model`로 `ctk measure`를 다시 돌리면 비교할 수 있는 값이 된다."
-      : "`ctk measure`에 count_tokens 크레덴셜이 필요하다.";
-  return { why: `${why} (미측정 ${quality.unmeasured_count}건 · 다른 토크나이저 ${quality.tokenizer_mismatch_count}건)`, remedy };
+    reason === "ok"
+      ? ""
+      : reason === "only_other_tokenizer"
+        ? "카탈로그 설정의 tokenizer_model로 ctk measure를 다시 돌리면 비교할 수 있는 값이 된다."
+        : "ctk measure에 count_tokens 크레덴셜이 필요하다.";
+  return {
+    why: `${why} (측정 ${counts.measured_count}건 · 미측정 ${counts.unmeasured_count}건 · 다른 토크나이저 ${counts.tokenizer_mismatch_count}건)`,
+    remedy,
+  };
 }
 
 /** `UnusedExpensiveRow`를 그대로 쓴다 — 뷰 전용으로 다시 정의하면 두 정의가 어긋난다. */
@@ -290,12 +310,6 @@ export function buildConsoleViewModel(input: BuildViewModelInput): ConsoleViewMo
     tokenizerModel: input.tokenizerModel,
   });
 
-  // 자격 판정은 **상한으로 자르기 전** 전체 비교 가능 모집단을 본다(rankUnusedExpensive의 반환값은
-  // 이미 잘려 있으므로 occupancy에서 다시 센다 — 판정은 같은 `idleRankability`).
-  const measuredIdleTokens = input.occupancy.flatMap((o) =>
-    o.idle.state === "measured" && idleRankability(o.idle, input.tokenizerModel) === "comparable" ? [o.idle.value_tokens] : [],
-  );
-
   const occupancyById = new Map(input.occupancy.map((o) => [o.asset_id, o]));
   const unrankable: UnrankableAssetView[] = [...excludedUnmeasuredAssetIds, ...excludedTokenizerMismatchAssetIds].flatMap((assetId) => {
     const occ = occupancyById.get(assetId);
@@ -318,7 +332,7 @@ export function buildConsoleViewModel(input: BuildViewModelInput): ConsoleViewMo
       unrankable,
       total_assets_with_occupancy: input.occupancy.length,
       tokenizer_model: input.tokenizerModel,
-      ranking_quality: assessRankingQuality(measuredIdleTokens, excludedUnmeasuredAssetIds.length, excludedTokenizerMismatchAssetIds.length),
+      ranking_quality: assessRankingQuality(input.occupancy, input.tokenizerModel),
     },
   };
 }

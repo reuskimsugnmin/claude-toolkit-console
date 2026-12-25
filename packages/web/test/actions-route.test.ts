@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ConsoleViewModel } from "@ctk/core";
+import { assessRankingQuality, type ConsoleViewModel } from "@ctk/core";
 import { ActionError, startReadonlyServer, type ActionHandlers, type ListeningServer } from "../server/app.js";
 
 /**
@@ -22,7 +22,7 @@ const VIEW_MODEL: ConsoleViewModel = {
     ranked: [],
     unrankable: [],
     total_assets_with_occupancy: 0, tokenizer_model: "synthetic",
-    ranking_quality: { measured_count: 0, unmeasured_count: 0, tokenizer_mismatch_count: 0, is_meaningful: false, reason: "no_measured_assets" },
+    ranking_quality: assessRankingQuality([], "synthetic"),
   },
 };
 

@@ -45,7 +45,7 @@ import { runWorkflowDoc } from "../src/commands/workflow-doc.js";
 import { browserOpenTokenNotice, runExportViewModel, runWebServe } from "../src/commands/web.js";
 import { openInBrowser } from "../src/open-browser.js";
 import { LockContendedError } from "@ctk/sync";
-import { DuplicateKeyDiffError, describeRankingQuality, failureClassOf } from "@ctk/core";
+import { DuplicateKeyDiffError, failureClassOf } from "@ctk/core";
 import { parseStrictFlags } from "../src/flags.js";
 import { McpMoveRejectedError, CliToolMoveUnsupportedError, RollbackFailedError } from "@ctk/actuator";
 
@@ -245,8 +245,7 @@ async function main(): Promise<void> {
         // 순위가 결론으로 읽힐 자격이 없으면 그 사실을 숫자보다 먼저 말한다.
         const quality = result.rankingQuality;
         if (!quality.is_meaningful) {
-          const { why, remedy } = describeRankingQuality(quality);
-          console.log(`  ⚠️  "안 쓰는데 비싼 툴" 순위는 아직 결론이 될 수 없다 — ${why}. ${remedy}`);
+          console.log(`  ⚠️  "안 쓰는데 비싼 툴" 순위는 아직 결론이 될 수 없다 — ${quality.why}. ${quality.remedy}`);
         }
         return;
       }
@@ -584,8 +583,7 @@ async function main(): Promise<void> {
         // 순위가 결론으로 읽힐 자격이 없으면 **숫자보다 먼저** 말한다 — `ctk web`은 이미
         // 그렇게 하는데 이 경로만 빠져 있었다(안전 원칙 5).
         if (!report.rankingQuality.is_meaningful) {
-          const { why, remedy } = describeRankingQuality(report.rankingQuality);
-          console.error(`⚠️  이 순위는 아직 결론이 될 수 없다 — ${why}.\n    ${remedy}`);
+          console.error(`⚠️  이 순위는 아직 결론이 될 수 없다 — ${report.rankingQuality.why}.\n    ${report.rankingQuality.remedy}`);
         }
         console.log(`ctk usage --unused-expensive ${n} — 스냅샷 ${report.snapshotId}`);
         for (const row of report.rows) {
