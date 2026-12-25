@@ -65,6 +65,9 @@
   - 미측정: 사용자 마켓플레이스 이름이 `builtin`인 설치형 플러그인(그런 항목은 builtin 스키마가 `installPath`·날짜를 미지 키로
     거부해 `scan`이 멈춘다 — 테스트로만 고정). builtin을 사용자가 끄거나 켰을 때 설정에 어떻게 기록되는지.
   - 후속 후보: **builtin을 자산으로 포함할지**(포함하면 Installation 스코프 신설과 번들 수집·`gen` 처방 분기가 필요하다).
+  - 후속 후보: run-log의 영속 `counts`에 builtin 제외 건수를 남길지(지금은 `scan` 요약에만 있어 실행 기록에서는 안 보인다).
+  - `mcpServerNamespace`는 2.1.353에서 `mcpServers`와 양방향으로 동반했지만, 스키마는 "namespace가 있으면 `mcpServers`도
+    있다" 한 방향만 강제한다 — 이전 CLI의 다른 머신은 namespace 없이 `mcpServers`만 낸다.
 - `mcpServers`는 서버명을 키로 하는 **객체**다(배열 아님). 스파이크가 빈 배열만 관측해
   배열로 오판한 전례가 있다 — **빈 값은 타입을 알려주지 않는다.**
 - MCP 서버의 출처는 넷이다: `~/.claude.json` 루트 `mcpServers`(user) · 프로젝트 엔트리
