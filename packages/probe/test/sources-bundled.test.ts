@@ -538,7 +538,7 @@ describe("probe/sources/bundled — synced 플러그인 하위 툴 편입 (ROADM
     if (kind === undefined) delete entry.marketplaceKind;
     else entry.marketplaceKind = kind;
     const accountDir = writeSyncedManifest(fixture.home, [entry]);
-    // 경로 후보 두 형태를 모두 실제로 만든다 — 없으면 규칙이 없어도 "없음"으로 떨어져 엉뚱한 이유로 초록이 된다.
+    // 느슨한 규칙이 고를 경로(<name>)를 실제로 만든다 — 없으면 규칙이 없어도 "없음"으로 떨어져 엉뚱한 이유로 초록이 된다.
     writeSkill(path.join(accountDir, "demo"), "s", "s");
     const result = collectBundled({ home: fixture.home, pluginIds: ["demo@synced"] });
     expect(result.perParent[0]?.state).toBe("install_path_rejected");
@@ -546,6 +546,68 @@ describe("probe/sources/bundled — synced 플러그인 하위 툴 편입 (ROADM
     const verdict = findPluginInstallPath(fixture.home, "demo@synced");
     expect(verdict.ok).toBe(false);
     expect(verdict.ok ? "" : verdict.reason).toContain(`generation 없음 + marketplaceKind ${shown}`);
+  });
+
+  it("generation 있음 + account_uploads도 관찰된 적 없는 조합이라 거부한다(문서의 고정과 일치)", () => {
+    fixture = buildHome();
+    const accountDir = writeSyncedManifest(fixture.home, [syncedEntry("demo", "account_uploads", 2)]);
+    // 두 후보 경로(<name>~g<N>·<name>)를 모두 실제로 만든다 — 어느 쪽으로도 "없음"으로 빠지지 않게.
+    writeSkill(path.join(accountDir, "demo~g2"), "s", "s");
+    writeSkill(path.join(accountDir, "demo"), "s", "s");
+    const verdict = findPluginInstallPath(fixture.home, "demo@synced");
+    expect(verdict).toMatchObject({ ok: false, state: "install_path_rejected" });
+    expect(verdict.ok ? "" : verdict.reason).toContain('generation 있음 + marketplaceKind "account_uploads"');
+    expect(collectBundled({ home: fixture.home, pluginIds: ["demo@synced"] }).assets).toEqual([]);
+  });
+
+  it("반대 축 — kind 없는 옛 형태({name, generation})와 generation 있는 anthropic_catalog는 계속 <name>~g<N>을 쓴다", () => {
+    fixture = buildHome();
+    const accountDir = writeSyncedManifest(fixture.home, [{ name: "old", generation: 1 }, syncedEntry("cat", "anthropic_catalog", 4)]);
+    mkdirSync(path.join(accountDir, "old~g1"), { recursive: true });
+    mkdirSync(path.join(accountDir, "cat~g4"), { recursive: true });
+    expect(findPluginInstallPath(fixture.home, "old@synced")).toEqual({ ok: true, absPath: path.join(accountDir, "old~g1") });
+    expect(findPluginInstallPath(fixture.home, "cat@synced")).toEqual({ ok: true, absPath: path.join(accountDir, "cat~g4") });
+  });
+
+  it.each([
+    ["두 점", ".."],
+    ["순회 이름", "../escape"],
+    ["경로 구분자", "a/b"],
+  ])("account_uploads 분기 — %s 이름은 경로로 쓰지 않는다(install_path_rejected)", (_label, name) => {
+    fixture = buildHome();
+    const accountDir = writeSyncedManifest(fixture.home, [syncedEntry(name, "account_uploads")]);
+    // 이름이 가리킬 자리를 경계 안에 실제로 만든다(`..`는 계정 디렉터리의 부모로 이미 있다).
+    if (name !== "..") writeSkill(path.join(accountDir, name), "s", "s");
+    const result = collectBundled({ home: fixture.home, pluginIds: [`${name}@synced`] });
+    expect(result.perParent[0]?.state).toBe("install_path_rejected");
+    expect(result.assets).toEqual([]);
+  });
+
+  it("account_uploads 분기 — <name>이 <config>/plugins 밖을 가리키는 심볼릭 링크면 거부된다", () => {
+    fixture = buildHome();
+    const accountDir = writeSyncedManifest(fixture.home, [syncedEntry("demo", "account_uploads")]);
+    const outside = mkdtempSync(path.join(tmpdir(), "ctk-synced-up-outside-"));
+    writeSkill(outside, "leak", "leak");
+    symlinkSync(outside, path.join(accountDir, "demo"));
+    try {
+      const result = collectBundled({ home: fixture.home, pluginIds: ["demo@synced"] });
+      expect(result.perParent[0]?.state).toBe("install_path_rejected");
+      expect(result.assets).toEqual([]);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ["account_uploads <name>", "account_uploads", undefined, "demo"],
+    ["anthropic_catalog <name>~g<N>", "anthropic_catalog", 2, "demo~g2"],
+  ])("%s 자리가 디렉터리가 아니라 파일이면 설치 경로로 받지 않는다", (_label, kind, generation, segment) => {
+    fixture = buildHome();
+    const accountDir = writeSyncedManifest(fixture.home, [syncedEntry("demo", kind, generation)]);
+    writeFileSync(path.join(accountDir, segment), "not a directory", "utf8");
+    const verdict = findPluginInstallPath(fixture.home, "demo@synced");
+    expect(verdict).toMatchObject({ ok: false, state: "install_path_rejected", reason: "synced 플러그인 경로가 디렉터리가 아니다" });
+    expect(collectBundled({ home: fixture.home, pluginIds: ["demo@synced"] }).perParent[0]?.state).toBe("install_path_rejected");
   });
 
   it("세대가 정수가 아니면 경로로 쓰지 않는다", () => {
