@@ -123,7 +123,11 @@ export function measurementFailureHint(kind: OccupancyFailureKind): string {
     case "rate_limited":
       return "레이트리밋(429) — 잠시 후 재실행한다. 토큰 캐시가 있어 재실행은 이미 측정된 자산을 다시 호출하지 않는다.";
     case "api_error":
-      return "API가 오류 상태로 응답했다 — 조직 권한·워크스페이스 설정을 확인한다.";
+      // 은퇴했거나 틀린 모델 id도 이 분기로 온다(기존 카탈로그는 init 때 핀한 `tokenizer_model`을 그대로 쓴다) — 처방을 함께 준다.
+      return (
+        "API가 오류 상태로 응답했다 — 카탈로그 `ctk.config.json`의 `tokenizer_model`이 은퇴했거나 틀린 모델 id면 현행 모델로 바꾸고 " +
+        "재측정한다(모델이 다른 기존 값은 비교 불가로 분리된다). 그 밖에는 조직 권한·워크스페이스 설정을 확인한다."
+      );
     case "unclassified":
       return "원인을 분류하지 못했다 — 같은 조건에서 재현되면 ctk 이슈로 남긴다(분류를 추측해 채우지 않는다).";
   }

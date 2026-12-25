@@ -136,6 +136,12 @@ describe("데몬 불변식 — ctk web은 포그라운드이고 신호로 종료
       JSON.stringify({ schema_version: 1, catalog_path: catalog }),
       "utf8",
     );
+    // `init`이 만드는 카탈로그 설정 — 뷰모델이 순위 기준 모델(`tokenizer_model`)을 여기서 읽는다(없으면 미초기화로 거부).
+    writeFileSync(
+      path.join(catalog, "ctk.config.json"),
+      JSON.stringify({ schema_version: 1, verified_cli_version: "0.0.0-synthetic", offset_cache_location: "catalog" }),
+      "utf8",
+    );
 
     const child = spawn(process.execPath, [cliPath, "web", "--port", "0"], {
       cwd: repoRoot,

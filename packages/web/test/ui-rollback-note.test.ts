@@ -15,7 +15,7 @@ const VIEW_MODEL = JSON.parse(
   JSON.stringify(
     buildConsoleViewModel({
       machineId: "synthetic-machine", projects: [], projectsUnavailable: null, assets: [], installations: [],
-      occupancy: [], usage: [], lastScanAt: null, docPresence: new Map(), unusedExpensiveLimit: 5,
+      occupancy: [], usage: [], lastScanAt: null, docPresence: new Map(), unusedExpensiveLimit: 5, tokenizerModel: "synthetic",
       now: new Date("2026-08-22T00:00:00.000Z"),
     }),
   ),

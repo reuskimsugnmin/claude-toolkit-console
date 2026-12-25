@@ -18,7 +18,7 @@ import {
   type UsageMetric,
 } from "@ctk/core";
 import { listKnownProjectPaths, resolveHomeContext, type HomeContext } from "@ctk/probe";
-import { listAllAssets, listAllOccupancy, readCatalogIndex } from "@ctk/sync";
+import { listAllAssets, listAllOccupancy, readCatalogConfig, readCatalogIndex } from "@ctk/sync";
 import { startReadonlyServer, type AssetDocKind, type ListeningServer } from "@ctk/web";
 import { classifyAssetDocState } from "@ctk/gen";
 import { createActionHandlers, createSessionToken } from "./web-actions.js";
@@ -184,6 +184,8 @@ export function buildViewModelFromCatalog(options: BuildViewModelOptions = {}): 
   );
 
   const { projects, projectsUnavailable } = collectProjectChoices(home, options.includeProjects !== false);
+  const catalogConfig = readCatalogConfig(catalogPath);
+  if (catalogConfig === null) throw new CatalogNotInitializedError();
 
   return buildConsoleViewModel({
     machineId: machine.machine_id,
@@ -196,6 +198,7 @@ export function buildViewModelFromCatalog(options: BuildViewModelOptions = {}): 
     lastScanAt: scannedAtIso,
     docPresence,
     unusedExpensiveLimit: options.unusedExpensive ?? 5,
+    tokenizerModel: catalogConfig.tokenizer_model,
     now: options.now ?? new Date(),
   });
 }

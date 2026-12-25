@@ -45,7 +45,7 @@ import { runWorkflowDoc } from "../src/commands/workflow-doc.js";
 import { browserOpenTokenNotice, runExportViewModel, runWebServe } from "../src/commands/web.js";
 import { openInBrowser } from "../src/open-browser.js";
 import { LockContendedError } from "@ctk/sync";
-import { DuplicateKeyDiffError, failureClassOf } from "@ctk/core";
+import { DuplicateKeyDiffError, describeRankingQuality, failureClassOf } from "@ctk/core";
 import { parseStrictFlags } from "../src/flags.js";
 import { McpMoveRejectedError, CliToolMoveUnsupportedError, RollbackFailedError } from "@ctk/actuator";
 
@@ -235,7 +235,7 @@ async function main(): Promise<void> {
         console.log(`뷰모델 출력 완료 — ${result.path}`);
         console.log(`  자산 ${result.assetCount}건`);
         console.log(
-          `  사용량 순위 ${result.rankedCount}건 · 순위 불가(미측정/근사) ${result.unrankableCount}건`,
+          `  사용량 순위 ${result.rankedCount}건 · 순위 불가(미측정/근사/다른 토크나이저) ${result.unrankableCount}건`,
         );
         console.log(
           result.freshnessDays === null
@@ -245,14 +245,8 @@ async function main(): Promise<void> {
         // 순위가 결론으로 읽힐 자격이 없으면 그 사실을 숫자보다 먼저 말한다.
         const quality = result.rankingQuality;
         if (!quality.is_meaningful) {
-          const why =
-            quality.reason === "no_measured_assets"
-              ? "점유가 측정된 자산이 없다"
-              : `점유가 측정된 ${quality.measured_count}건이 전부 0토큰이다`;
-          console.log(
-            `  ⚠️  "안 쓰는데 비싼 툴" 순위는 아직 결론이 될 수 없다 — ${why} ` +
-              `(미측정 ${quality.unmeasured_count}건). \`ctk measure\`에 count_tokens 크레덴셜이 필요하다.`,
-          );
+          const { why, remedy } = describeRankingQuality(quality);
+          console.log(`  ⚠️  "안 쓰는데 비싼 툴" 순위는 아직 결론이 될 수 없다 — ${why}. ${remedy}`);
         }
         return;
       }
@@ -590,14 +584,8 @@ async function main(): Promise<void> {
         // 순위가 결론으로 읽힐 자격이 없으면 **숫자보다 먼저** 말한다 — `ctk web`은 이미
         // 그렇게 하는데 이 경로만 빠져 있었다(안전 원칙 5).
         if (!report.rankingQuality.is_meaningful) {
-          const why =
-            report.rankingQuality.reason === "no_measured_assets"
-              ? "점유가 측정된 자산이 없다"
-              : `점유가 측정된 ${report.rankingQuality.measured_count}건이 전부 0토큰이다`;
-          console.error(
-            `⚠️  이 순위는 아직 결론이 될 수 없다 — ${why} (미측정 ${report.rankingQuality.unmeasured_count}건).\n` +
-              `    ANTHROPIC_API_KEY를 설정하고 \`ctk measure\`를 다시 돌리면 점유가 측정된다.`,
-          );
+          const { why, remedy } = describeRankingQuality(report.rankingQuality);
+          console.error(`⚠️  이 순위는 아직 결론이 될 수 없다 — ${why}.\n    ${remedy}`);
         }
         console.log(`ctk usage --unused-expensive ${n} — 스냅샷 ${report.snapshotId}`);
         for (const row of report.rows) {
@@ -609,6 +597,12 @@ async function main(): Promise<void> {
         }
         if (report.excludedUnmeasuredAssetIds.length > 0) {
           console.log(`  순위 제외(occupancy 미측정): ${report.excludedUnmeasuredAssetIds.join(", ")}`);
+        }
+        if (report.excludedTokenizerMismatchAssetIds.length > 0) {
+          console.log(
+            `  순위 제외(다른 토크나이저로 잰 값 — 비교 불가, 재측정 대상): ${report.excludedTokenizerMismatchAssetIds.length}건 — ` +
+              report.excludedTokenizerMismatchAssetIds.join(", "),
+          );
         }
         return;
       }

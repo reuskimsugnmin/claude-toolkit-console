@@ -200,8 +200,8 @@ describe("L1 — 프로젝트 이름 노출 고지 (재심 L1)", () => {
       usage: {
         ranked: [],
         unrankable: [],
-        total_assets_with_occupancy: 0,
-        ranking_quality: { measured_count: 0, unmeasured_count: 0, is_meaningful: false, reason: "no_measured_assets" },
+        total_assets_with_occupancy: 0, tokenizer_model: "synthetic",
+        ranking_quality: { measured_count: 0, unmeasured_count: 0, tokenizer_mismatch_count: 0, is_meaningful: false, reason: "no_measured_assets" },
       },
     }) as ConsoleViewModel;
 

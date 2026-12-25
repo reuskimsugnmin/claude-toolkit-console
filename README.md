@@ -334,6 +334,11 @@ pnpm ctk measure [--transcripts <경로>] [--no-credentials-ok]
 - `--transcripts` — 트랜스크립트 디렉터리 직접 지정
 - `--no-credentials-ok` — count_tokens 크레덴셜(API 키 또는 `ant` 프로파일) 없이 실행. 점유는 `unmeasured`로 남습니다
 
+토큰 수를 잴 모델은 카탈로그의 `ctk.config.json` `tokenizer_model`이고, 새 카탈로그의 기본값은 `claude-sonnet-5-6`입니다.
+**기존 카탈로그는 `init` 때 고정한 값을 그대로 씁니다.** 옛 기본값 `claude-sonnet-4-5-20250929`는 API에서 은퇴해 측정이
+`api_error`로 실패하므로, 그 값을 현행 모델로 바꾼 뒤 `measure`를 다시 돌리세요. 새 토크나이저는 같은 텍스트에 약 30% 많은
+토큰을 냅니다. 다른 모델로 잰 옛 값은 순위에서 빠지고 "비교 불가"로 따로 표시됩니다.
+
 ### `gen` — 카탈로그 문서 생성
 
 ```sh

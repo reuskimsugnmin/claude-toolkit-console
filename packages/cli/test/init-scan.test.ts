@@ -9,6 +9,7 @@ import { runVerifyAc1, NotYetScannedError } from "../src/commands/verify-ac1.js"
 import { LockContendedError, acquireLock } from "@ctk/sync";
 import { resolveHomeContext, type SpawnClaudeOptions, type SpawnClaudeResult } from "@ctk/probe";
 import { readLocalConfig } from "../src/local-config.js";
+import { DEFAULT_TOKENIZER_MODEL, parseCatalogConfig } from "@ctk/core";
 
 /**
  * cli/test/init-scan.test.ts — `ctk init` → `ctk scan` 왕복 통합 테스트. `CTK_HOME`/
@@ -101,6 +102,24 @@ describe("cli — ctk init / ctk scan 왕복 (Step 2)", () => {
       unknown
     >;
     expect("catalog_path" in catalogConfig).toBe(false);
+  });
+
+  it("tokenizer_model 기본값은 새 설정에만 닿고, 이미 핀한 ctk.config.json의 값은 init을 다시 돌려도 그대로다", async () => {
+    const result = await runInit({});
+    const configAbs = path.join(result.catalogPath, "ctk.config.json");
+    const fresh = JSON.parse(readFileSync(configAbs, "utf8")) as Record<string, unknown>;
+    expect(fresh.tokenizer_model).toBe(DEFAULT_TOKENIZER_MODEL);
+    // 옛 기본값으로 핀된 기존 카탈로그 — 은퇴한 id여도 init이 조용히 바꾸지 않는다(이행은 사용자가 고른다).
+    const legacy = "claude-sonnet-4-5-20250929";
+    expect(legacy).not.toBe(DEFAULT_TOKENIZER_MODEL);
+    writeFileSync(configAbs, `${JSON.stringify({ ...fresh, tokenizer_model: legacy }, null, 2)}\n`, "utf8");
+    await runInit({});
+    const after = parseCatalogConfig(JSON.parse(readFileSync(configAbs, "utf8")) as unknown);
+    expect(after.tokenizer_model).toBe(legacy);
+    // 필드가 없는 설정만 기본값을 받는다(파서의 .default — 기존 픽스처 하위 호환).
+    const withoutField = { ...fresh };
+    delete withoutField.tokenizer_model;
+    expect(parseCatalogConfig(withoutField).tokenizer_model).toBe(DEFAULT_TOKENIZER_MODEL);
   });
 
   it("scan은 init 없이 실행하면 CatalogNotInitializedError를 던진다", async () => {

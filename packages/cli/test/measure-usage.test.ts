@@ -243,6 +243,7 @@ describe("cli — ctk measure / ctk usage 왕복 (Step 3)", () => {
       assessRankingQuality(
         report.rows.map((r) => r.idle_tokens),
         report.excludedUnmeasuredAssetIds.length,
+        report.excludedTokenizerMismatchAssetIds.length,
       ),
     );
   });
@@ -291,6 +292,10 @@ describe("cli — ctk measure / ctk usage 왕복 (Step 3)", () => {
     }
   });
 
+
+  it("api_error 안내는 은퇴한 tokenizer_model 처방에 닿는다(기존 카탈로그의 측정 실패 형태)", () => {
+    expect(measurementFailureHint("api_error")).toContain("tokenizer_model");
+  });
 
   it("measure의 count_tokens 호출은 전부 주입 시드를 탄다(배선 누락 회귀 — 소스 단위 게이트)", () => {
     // 항목이 아니라 **범위**로 닫는다(안전 원칙 5). 이 게이트가 없으면 새 측정 경로가 추가될 때

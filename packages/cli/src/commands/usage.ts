@@ -11,7 +11,7 @@ import {
   type UsageMetric,
 } from "@ctk/core";
 import { resolveHomeContext } from "@ctk/probe";
-import { listAllOccupancy } from "@ctk/sync";
+import { listAllOccupancy, readCatalogConfig } from "@ctk/sync";
 import { readLocalConfig, readOrCreateMachineIdentity } from "../local-config.js";
 import { CatalogNotInitializedError } from "./scan.js";
 
@@ -121,6 +121,8 @@ export interface UsageReportRow {
 export interface UsageReport {
   rows: UsageReportRow[];
   excludedUnmeasuredAssetIds: string[];
+  /** 다른 `tokenizer_model`로 잰 점유라 순위에서 뺀 자산(비교 불가 — 재측정 대상). */
+  excludedTokenizerMismatchAssetIds: string[];
   snapshotId: string;
   /**
    * 이 순위를 결론으로 제시할 수 있는가. **`ctk web --export-view-model`은 이 판정을 싣는데
@@ -144,16 +146,20 @@ export function runUsage(options: { unusedExpensive: number }): UsageReport {
   if (latest === null) throw new NoMeasurementError();
 
   const occupancy = listAllOccupancy(catalogPath);
-  const { ranked, excludedUnmeasuredAssetIds } = rankUnusedExpensive({
+  const catalogConfig = readCatalogConfig(catalogPath);
+  if (catalogConfig === null) throw new CatalogNotInitializedError();
+  const { ranked, excludedUnmeasuredAssetIds, excludedTokenizerMismatchAssetIds } = rankUnusedExpensive({
     usage: latest.usageMetrics,
     occupancy,
     limit: options.unusedExpensive,
+    tokenizerModel: catalogConfig.tokenizer_model,
   });
 
   const transcriptFilesParsed = findLatestMeasureTranscriptFileCount(catalogPath, machine.machine_id);
   const rankingQuality = assessRankingQuality(
     ranked.map((r) => r.idle_tokens),
     excludedUnmeasuredAssetIds.length,
+    excludedTokenizerMismatchAssetIds.length,
   );
   const rows: UsageReportRow[] = ranked.map((r) => ({
     ...r,
@@ -161,5 +167,5 @@ export function runUsage(options: { unusedExpensive: number }): UsageReport {
     transcript_files_parsed: transcriptFilesParsed,
   }));
 
-  return { rows, excludedUnmeasuredAssetIds, snapshotId: latest.snapshotId, rankingQuality };
+  return { rows, excludedUnmeasuredAssetIds, excludedTokenizerMismatchAssetIds, snapshotId: latest.snapshotId, rankingQuality };
 }
