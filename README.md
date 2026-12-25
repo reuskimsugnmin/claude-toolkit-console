@@ -561,6 +561,11 @@ pnpm test       # vitest
 
 `pnpm verify`가 표준 검증 하나입니다 — 게이트가 흩어지면 하나가 통째로 빠집니다.
 
+git 훅(`.githooks/`)은 `pnpm install`의 `prepare`가 `core.hooksPath`로 켭니다(설치 출력에 한 줄 나옵니다).
+`pre-commit`은 `main` 직접 커밋을, `commit-msg`는 홈 경로 등 개인 환경 데이터가 든 메시지를 거부합니다.
+로컬 전용이라 `git commit --no-verify`로 우회되므로, CI가 PR 커밋 메시지를 같은 판정으로 다시 검사합니다.
+한계: 러너에서는 이 머신의 홈 경로·호스트명 리터럴이 러너 값으로 바뀌어 홈 경로 **형태** 패턴만 작동합니다.
+
 유료 릴리스 게이트는 별도이며 기본 실행에서 제외됩니다:
 
 ```sh
