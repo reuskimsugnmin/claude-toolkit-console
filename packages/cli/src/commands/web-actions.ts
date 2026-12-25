@@ -10,6 +10,7 @@ import { runScan } from "./scan.js";
 import {
   runMove,
   AssetNotFoundError,
+  BuiltinPluginMoveError,
   NoOpMoveError,
   ProjectIndexOutOfRangeError,
   ProjectListChangedError,
@@ -185,6 +186,7 @@ function toActionError(err: unknown): unknown {
   if (
     err instanceof ProjectListChangedError ||
     err instanceof AssetNotFoundError ||
+    err instanceof BuiltinPluginMoveError ||
     err instanceof NoOpMoveError ||
     err instanceof SkillLocationAmbiguousError ||
     err instanceof UnregisteredPluginMoveError ||
