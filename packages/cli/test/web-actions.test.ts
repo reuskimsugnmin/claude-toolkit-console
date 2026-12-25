@@ -142,6 +142,11 @@ describe("M1 회귀 — 인덱스 정합성 대조", () => {
 
   it("to=user는 인덱스 없이도 통과한다 — 위 규칙이 과잉이 아님을 보인다", () => {
     expect(() => parseWebActionRequest({ action: "move", asset_id: "a", to: "user" })).not.toThrow();
+    // from=project도 인덱스가 조건부 필수다 — 없으면 핸들러의 분류 없는 Error가 500으로 나갔다.
+    expect(() => parseWebActionRequest({ action: "move", asset_id: "a", to: "user", from: "project" })).toThrow();
+    expect(() =>
+      parseWebActionRequest({ action: "move", asset_id: "a", to: "user", from: "project", from_project_index: 0 }),
+    ).not.toThrow();
   });
 
   it("해시 접두가 너무 짧으면 거부된다 — 우연 일치로 대조가 무력해지지 않게", () => {

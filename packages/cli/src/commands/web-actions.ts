@@ -5,8 +5,13 @@ import { readLatestGenCost } from "@ctk/sync";
 import { readLocalConfig, readMachineIdentityOrNull } from "../local-config.js";
 import { ActionError, type ActionHandlers } from "@ctk/web";
 import { LockContendedError } from "@ctk/sync";
-import { RestoreTargetSymlinkError } from "@ctk/actuator";
-import { runScan } from "./scan.js";
+import {
+  BundledAssetMoveUnsupportedError,
+  CliToolMoveUnsupportedError,
+  McpMoveRejectedError,
+  RestoreTargetSymlinkError,
+} from "@ctk/actuator";
+import { CatalogNotInitializedError, runScan } from "./scan.js";
 import {
   runMove,
   AssetNotFoundError,
@@ -187,6 +192,11 @@ function toActionError(err: unknown): unknown {
     err instanceof ProjectListChangedError ||
     err instanceof AssetNotFoundError ||
     err instanceof BuiltinPluginMoveError ||
+    // kind 판정(`assertMovableAssetKind`) — 옮길 수 없는 kind다. 처방(`/mcp` 등)이 메시지에 있다.
+    err instanceof McpMoveRejectedError ||
+    err instanceof CliToolMoveUnsupportedError ||
+    err instanceof BundledAssetMoveUnsupportedError ||
+    err instanceof CatalogNotInitializedError ||
     err instanceof NoOpMoveError ||
     err instanceof SkillLocationAmbiguousError ||
     err instanceof UnregisteredPluginMoveError ||
