@@ -176,6 +176,13 @@ describe("plugin-list.schema — CLI 2.1.353 드리프트(builtin 항목 · mcpS
     expect(PluginListEntrySchema.safeParse({ ...entry, mcpServerNamespace: 1 }).success).toBe(false);
   });
 
+  it("mcpServerNamespace는 한 방향만 강제한다 — namespace만 있으면 거부, mcpServers만 있으면(이전 CLI 형태) 통과", () => {
+    const nsOnly = PluginListEntrySchema.safeParse({ ...installed, mcpServerNamespace: "demo-ns" });
+    expect(nsOnly.success).toBe(false);
+    expect(nsOnly.success ? [] : nsOnly.error.issues.map((i) => i.message)).toContain("mcpServerNamespace requires mcpServers");
+    expect(PluginListEntrySchema.safeParse({ ...installed, mcpServers: { s: {} } }).success).toBe(true);
+  });
+
   it("noteDetails의 새 type `dependencies-refused`({type, plugin})를 받는다", () => {
     const entry = { ...installed, notes: ["x"], noteDetails: [{ type: "dependencies-refused", plugin: "dep@demo-marketplace" }] };
     expect(PluginListEntrySchema.safeParse(entry).success).toBe(true);

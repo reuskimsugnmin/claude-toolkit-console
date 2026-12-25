@@ -32,7 +32,9 @@ export const PluginListEntrySchema = z
     installedAt: z.string().optional(), // ISO 8601 — synced 외에는 superRefine이 강제
     lastUpdated: z.string().optional(), // ISO 8601 — 동일
     mcpServers: z.record(z.string(), z.unknown()).optional(),
-    // CLI 2.1.353 실측(2026-12-25) — `mcpServers`가 있는 항목에만 붙는다(관측 전부, 없는 항목엔 0건). 문자열이다. 읽지 않는다.
+    // CLI 2.1.353 실측(2026-12-25) — 문자열이다. 읽지 않는다. 2.1.353에서는 `mcpServers`와 양방향으로 동반한다고
+    // 관측했지만(있으면 함께 있고 없으면 함께 없다) **이전 버전 호환을 위해 한 방향만 강제한다**(아래 superRefine):
+    // namespace가 있으면 `mcpServers`도 있어야 한다. 이전 CLI의 다른 머신은 namespace 없이 `mcpServers`만 낸다.
     mcpServerNamespace: z.string().optional(),
     projectPath: z.string().optional(),
     // CLI 2.1.284 실측 — 프로젝트 설정이 이 플러그인을 언급하면 `projectEnabled`가, user에서 껐는데
@@ -55,6 +57,9 @@ export const PluginListEntrySchema = z
       for (const key of ["installedAt", "lastUpdated"] as const) {
         if (entry[key] == null) ctx.addIssue({ code: "custom", message: `scope=${entry.scope} requires ${key}`, path: [key] });
       }
+    }
+    if (entry.mcpServerNamespace != null && entry.mcpServers == null) {
+      ctx.addIssue({ code: "custom", message: "mcpServerNamespace requires mcpServers", path: ["mcpServerNamespace"] });
     }
     // 착수 조건 C1 — 단순 optional은 "local인데 경로 없음"을 조용히 통과시킨다. superRefine으로 강제.
     if (entry.scope === "local" && entry.projectPath == null) {
