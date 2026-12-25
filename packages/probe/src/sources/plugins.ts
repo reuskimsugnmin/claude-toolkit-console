@@ -6,6 +6,7 @@ import {
   parseKnownMarketplacesFile,
   parsePluginDetails,
   parsePluginList,
+  partitionPluginListItems,
   parseSettingsFile,
   toRepoLink,
   type Asset,
@@ -38,6 +39,13 @@ import { validateInstallPath, type ValidatedInstallPath } from "./install-path.j
 export interface PluginSourceResult {
   assets: Asset[];
   installations: Installation[];
+  /**
+   * 자산으로 수집하지 않은 CLI 내장(`@builtin`) 플러그인 항목 수(CLI 2.1.353 실측). **0이 "없음"이다** —
+   * 조용히 버리지 않고 `scan` 요약이 이 값을 읽는다. 이들은 `installPath`가 없고 `installed_plugins.json`에도
+   * 없어 설치가 아니다. 자산에 넣으면 번들 수집(`installPath를 읽지 못했다` 경고)과 `gen`(`source_missing`
+   * = 드리프트 조사)이 "경로 없음"을 엉뚱한 처방으로 바꾼다(안전 원칙 7).
+   */
+  builtinExcluded: number;
 }
 
 function readJsonOrNull(absPath: string): unknown {
@@ -89,12 +97,14 @@ export async function collectPlugins(options: CollectPluginsOptions): Promise<Pl
   } catch (cause) {
     throw new ParseSchemaMismatchError("claude plugin list --json (invalid JSON)", cause);
   }
-  let entries;
+  let items;
   try {
-    entries = parsePluginList(listRaw);
+    items = parsePluginList(listRaw);
   } catch (cause) {
     throw new ParseSchemaMismatchError("claude plugin list --json (zod strict)", cause);
   }
+  // 이 아래는 설치형 항목만 본다 — 타입이 `installPath: string`을 보장하므로 "경로가 없을 수도" 분기가 없다.
+  const { installed: entries, builtinExcluded } = partitionPluginListItems(items);
 
   // 요구사항 6 — 저장소 링크의 유일한 출처. 파일이 없거나 파싱에 실패하면 링크를 비워 둘 뿐
   // 스캔을 실패시키지 않는다(링크는 부가 정보다). 다만 **비운 것과 "로컬 출처라 URL이 없는 것"은
@@ -243,7 +253,7 @@ export async function collectPlugins(options: CollectPluginsOptions): Promise<Pl
   // 문서화된 단순화(Step 2 범위) — installed_plugins.json에 프로젝트별 설치 기록이 없는데
   // project-committed settings.json만으로 활성화된 케이스는 다루지 않는다. install_scope의
   // 유일한 권위 출처는 installed_plugins.json이라는 §4.1 Step 2 spec 문구를 그대로 따른다.
-  return { assets: [...assetById.values()], installations };
+  return { assets: [...assetById.values()], installations, builtinExcluded };
 }
 
 /**
