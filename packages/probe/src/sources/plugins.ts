@@ -383,8 +383,17 @@ export function validatePluginInstallPathEntry(home: HomeContext, assetId: strin
     let isDir: boolean;
     try {
       isDir = statSync(validated.absPath).isDirectory();
-    } catch {
-      return { ok: false, state: "install_path_missing", reason: "synced 플러그인 디렉터리가 디스크에 없다" };
+    } catch (err) {
+      // 없음(ENOENT)과 읽기 실패를 뭉개지 않는다(안전 원칙 7) — 그 밖의 오류는 코드만 실어 거부한다(경로는 싣지 않는다).
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") return { ok: false, state: "install_path_missing", reason: "synced 플러그인 디렉터리가 디스크에 없다" };
+      const shown = typeof code === "string" && /^[A-Z0-9_]{1,20}$/.test(code) ? code : "코드 없음";
+      return {
+        ok: false,
+        state: "install_path_rejected",
+        reason: `synced 플러그인 디렉터리를 확인하지 못했다(${shown})`,
+        rejectedPath: "(synced manifest)",
+      };
     }
     return isDir
       ? validated
@@ -401,6 +410,9 @@ const SAFE_SYNCED_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** `generation` 키가 **없는** 항목 중 경로를 정할 수 있는 유일한 실측 조합(CLI 2.1.353, 2026-12-25). */
 const SYNCED_NO_GENERATION_KIND = "account_uploads";
+
+/** `generation`이 **있는** 항목의 실측 kind(CLI 2.1.353). 이전 CLI의 항목에는 kind 키 자체가 없다. */
+const SYNCED_GENERATION_KIND = "anthropic_catalog";
 
 /** 진단은 scan 경고·웹 응답으로 나간다 — 식별자 형태가 아닌 값은 옮기지 않고 타입만 적는다. */
 function describeSyncedKind(kind: unknown): string {
@@ -421,8 +433,11 @@ function syncedDirSegment(entry: Record<string, unknown>, name: string, toPath: 
     if (kind === SYNCED_NO_GENERATION_KIND) return { path: toPath(name) };
     return { rejected: `synced manifest의 미실측 조합 — generation 없음 + marketplaceKind ${describeSyncedKind(kind)}(경로 규칙을 실측한 조합은 ${SYNCED_NO_GENERATION_KIND}뿐이다)` };
   }
-  if (entry.marketplaceKind === SYNCED_NO_GENERATION_KIND) {
-    return { rejected: `synced manifest의 미실측 조합 — generation 있음 + marketplaceKind ${describeSyncedKind(SYNCED_NO_GENERATION_KIND)}` };
+  // 통과 조건으로 쓴다(안전 원칙 6) — kind 키가 아예 없는 옛 형태(`{name, generation}`)와 정확히 anthropic_catalog만
+  // `<name>~g<N>`을 쓴다. 다른 문자열·문자열이 아닌 값은 관찰된 적 없는 조합이다.
+  const kindAbsent = !("marketplaceKind" in entry);
+  if (!kindAbsent && entry.marketplaceKind !== SYNCED_GENERATION_KIND) {
+    return { rejected: `synced manifest의 미실측 조합 — generation 있음 + marketplaceKind ${describeSyncedKind(entry.marketplaceKind)}(실측한 조합은 kind 없음·${SYNCED_GENERATION_KIND}뿐이다)` };
   }
   const generation = entry.generation;
   if (typeof generation !== "number" || !Number.isInteger(generation) || generation < 0) {

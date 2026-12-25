@@ -560,6 +560,21 @@ describe("probe/sources/bundled — synced 플러그인 하위 툴 편입 (ROADM
     expect(collectBundled({ home: fixture.home, pluginIds: ["demo@synced"] }).assets).toEqual([]);
   });
 
+  it.each([
+    ["다른 문자열", "other_kind", '"other_kind"'],
+    ["숫자", 42, "(number)"],
+    ["null", null, "(object)"],
+  ] as const)("generation 있음 + marketplaceKind %s — 통과 조건(kind 없음·anthropic_catalog) 밖이라 거부한다", (_label, kind, shown) => {
+    fixture = buildHome();
+    const accountDir = writeSyncedManifest(fixture.home, [{ ...syncedEntry("demo", "anthropic_catalog", 2), marketplaceKind: kind }]);
+    // 느슨한 규칙이 고를 경로를 실제로 만든다 — 없으면 "없음"으로 떨어져 엉뚱한 이유로 초록이 된다.
+    writeSkill(path.join(accountDir, "demo~g2"), "s", "s");
+    const verdict = findPluginInstallPath(fixture.home, "demo@synced");
+    expect(verdict).toMatchObject({ ok: false, state: "install_path_rejected" });
+    expect(verdict.ok ? "" : verdict.reason).toContain(`generation 있음 + marketplaceKind ${shown}`);
+    expect(collectBundled({ home: fixture.home, pluginIds: ["demo@synced"] }).assets).toEqual([]);
+  });
+
   it("반대 축 — kind 없는 옛 형태({name, generation})와 generation 있는 anthropic_catalog는 계속 <name>~g<N>을 쓴다", () => {
     fixture = buildHome();
     const accountDir = writeSyncedManifest(fixture.home, [{ name: "old", generation: 1 }, syncedEntry("cat", "anthropic_catalog", 4)]);

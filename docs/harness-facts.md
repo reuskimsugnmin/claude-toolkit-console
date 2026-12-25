@@ -32,9 +32,10 @@
     이 머신에 처음 생긴 설치 형태였고, 부재를 값 오류와 같은 분기로 뭉갠 것이 결함이었다(안전 원칙 7). `generation`이 없고 kind가
     `account_uploads`일 때만 `<name>`을 쓰고, 그 밖의 부재 조합은 조합을 적어 거부한다(`probe/sources/plugins.ts` `syncedDirSegment`).
     수정 뒤 실제 `scan`에서 synced 거부 경고는 전부 해소됐다(참고 경고는 그대로).
-  - 미측정: `generation` 없는 `anthropic_catalog`, `generation` 있는 `account_uploads` 조합(관찰된 적 없음 — 둘 다 조합을 적어 거부한다).
-    kind 일치를 무조건 요구하지는 않는다 — 이전 CLI의 manifest는 `{name, generation}`뿐이라 kind 없는 `generation` 항목은 `<name>~g<N>`을 쓴다.
-    조립한 경로가 디렉터리가 아니면(같은 이름의 파일) 설치 경로로 받지 않는다.
+  - 코드의 통과 조건(관찰된 조합만): `generation` 없음은 kind가 정확히 `account_uploads`일 때만 `<name>`, `generation` 있음은 kind
+    키가 아예 없거나(이전 CLI의 `{name, generation}`) 정확히 `anthropic_catalog`일 때만 `<name>~g<N>`. 그 밖(다른 문자열·문자열이
+    아닌 값, 예: `generation` 있는 `account_uploads`)은 관찰된 적 없는 조합이라 조합을 적어 거부한다(미측정).
+    조립한 경로가 디렉터리가 아니면(같은 이름의 파일) 받지 않고, 확인(`stat`) 실패는 ENOENT만 "없음"이고 그 밖은 오류 코드를 실은 거부다.
   - 후속 후보: **synced 자산의 `source_ref`(머신 독립 필드)가 CLI 버전·세대마다 흔들린다.** `probe`가 `plugin list`의 `installPath`로
     `source_ref`를 만들므로 2.1.284 머신은 계정 디렉터리, 2.1.353 머신은 `<name>~g<N>`을 내고 세대가 오를 때마다 바뀐다 — 같은
     자산의 머신 독립 값이 머신·세대마다 달라진다. 이번에는 고치지 않았다.
