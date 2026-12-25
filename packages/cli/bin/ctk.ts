@@ -34,7 +34,7 @@ import {
 } from "../src/commands/doctor.js";
 import { runVerifyAc1, NotYetScannedError } from "../src/commands/verify-ac1.js";
 import { runVerifyAc3, SkillSourceNotFoundError } from "../src/commands/verify-ac3.js";
-import { runMove, AssetNotFoundError, NoOpMoveError, ProjectIndexOutOfRangeError } from "../src/commands/move.js";
+import { runMove, AssetNotFoundError, BuiltinPluginMoveError, NoOpMoveError, ProjectIndexOutOfRangeError } from "../src/commands/move.js";
 import { runRollback, NoRollbackTargetError } from "../src/commands/rollback.js";
 import { runMcpToggle, formatMcpToggleSummary } from "../src/commands/mcp-toggle.js";
 import { listProjectLines, printable } from "../src/project-select.js";
@@ -656,6 +656,7 @@ async function main(): Promise<void> {
       err instanceof NoSnapshotsError ||
       err instanceof NotYetScannedError ||
       err instanceof AssetNotFoundError ||
+      err instanceof BuiltinPluginMoveError ||
       err instanceof NoOpMoveError ||
       err instanceof ProjectIndexOutOfRangeError ||
       err instanceof NoRollbackTargetError ||

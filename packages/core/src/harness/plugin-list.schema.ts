@@ -108,9 +108,16 @@ export type BuiltinPluginListEntry = z.infer<typeof BuiltinPluginListEntrySchema
 
 export type PluginListItem = PluginListEntry | BuiltinPluginListEntry;
 
-/** builtin 판정의 단일 관문 — 스키마 선택과 소비처의 분기가 같은 규칙(id 접미사)을 쓴다. */
+/**
+ * builtin 판정의 단일 관문 — 스키마 선택·소비처의 분기·`ctk move`의 사전 거부가 모두 이 규칙(id 접미사)을 쓴다.
+ * 목록 항목이 아닌 id 문자열(사용자 입력)에도 쓸 수 있게 문자열을 받는다.
+ */
+export function isBuiltinPluginId(id: string): boolean {
+  return id.endsWith(BUILTIN_PLUGIN_ID_SUFFIX);
+}
+
 export function isBuiltinPluginListEntry(item: PluginListItem): item is BuiltinPluginListEntry {
-  return item.id.endsWith(BUILTIN_PLUGIN_ID_SUFFIX);
+  return isBuiltinPluginId(item.id);
 }
 
 /**
@@ -133,7 +140,7 @@ export function partitionPluginListItems(items: readonly PluginListItem[]): { in
 function isBuiltinId(raw: unknown): boolean {
   if (typeof raw !== "object" || raw === null) return false;
   const id = (raw as { id?: unknown }).id;
-  return typeof id === "string" && id.endsWith(BUILTIN_PLUGIN_ID_SUFFIX);
+  return typeof id === "string" && isBuiltinPluginId(id);
 }
 
 /**

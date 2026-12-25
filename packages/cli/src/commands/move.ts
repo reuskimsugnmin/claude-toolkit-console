@@ -35,6 +35,7 @@ import {
 import { claudeJsonPath, findSkillDirsById, listKnownProjectPaths, resolveHomeContext, type HomeContext } from "@ctk/probe";
 import {
   extractFailureClass,
+  isBuiltinPluginId,
   TIER1_INTENTIONAL_WRITES,
   normalizePath,
   parseInstalledPluginsFile,
@@ -70,6 +71,18 @@ export class AssetNotFoundError extends Error {
   constructor(assetId: string) {
     super(`카탈로그 index.json에서 asset_id를 찾지 못했다: ${assetId} — 먼저 \`ctk scan\`을 실행했는지 확인하라.`);
     this.name = "AssetNotFoundError";
+  }
+}
+
+/**
+ * CLI 내장(`<name>@builtin`) 플러그인은 설치가 아니라 CLI에 딸린 것이다(CLI 2.1.353 실측 — `installPath`·레지스트리·
+ * `enabledPlugins` 어디에도 없다). `scan`이 자산으로 수집하지 않으므로 그대로 두면 "자산 없음 — scan을 돌려라"라는
+ * 엉뚱한 처방이 나간다(안전 원칙 6·7). 조회·락·머신 id보다 앞에서 거부한다 — 쓰기 0건.
+ */
+export class BuiltinPluginMoveError extends Error {
+  constructor(assetId: string) {
+    super(`${assetId}는 CLI 내장 플러그인이라 ctk 조치 대상이 아니다 — 설치 스코프가 없어 이동할 수 없다. 켜고 끄기는 /plugin으로 하라.`);
+    this.name = "BuiltinPluginMoveError";
   }
 }
 
@@ -716,6 +729,7 @@ async function moveSkillAsset(
 }
 
 export async function runMove(options: MoveOptions): Promise<MoveSummary> {
+  if (isBuiltinPluginId(options.assetId)) throw new BuiltinPluginMoveError(options.assetId);
   const startedAt = new Date();
   const home = resolveHomeContext();
   const localConfig = readLocalConfig(home);
