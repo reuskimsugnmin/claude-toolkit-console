@@ -10,7 +10,7 @@
 - 플러그인 **설치 스코프**는 `~/.claude/plugins/installed_plugins.json`에 있다.
   `settings.json`의 `enabledPlugins`는 `{id: boolean}`뿐이라 스코프를 담지 않는다.
 - `claude plugin list --json`의 엔트리 스키마: `{id, version, scope, enabled, installPath,
-  installedAt, lastUpdated, mcpServers, projectPath}`. `id`는 `name@marketplace` 형태이므로
+  installedAt, lastUpdated, mcpServers, projectPath}`(이후 버전이 더한 키와 `@builtin` 항목은 아래). `id`는 `name@marketplace` 형태이므로
   **고유 집계 키는 이름이 아니라 `name@marketplace`다** — 이름만 쓰면 타 마켓플레이스의
   동명 플러그인을 잘못 병합한다. `projectPath`는 `scope === "local"`일 때만 존재한다.
 - `claude plugin list`의 중복 출력(실측 68행/고유 66)은 버그가 아니라 **프로젝트별 local 설치**다.
@@ -38,6 +38,33 @@
   add→install한 뒤 `plugin list --json` 덤프 — 실제 머신의 마켓플레이스 설치분에는 0건. 파급: `scan`이 strict 실패로 멈춘다
   (실제 머신은 해당 플러그인이 없어 통과했고 `ac26-injection` 테스트가 먼저 잡았다). `installPath` 캐시는 여전히 채워져
   번들 탐색에는 영향이 없다. 경로 값이라 읽지 않는다 — `probe`는 엔트리를 필드 단위로만 꺼내 카탈로그로 흘리지 않는다.
+- **CLI 2.1.353(2026-12-25) — CLI 내장 플러그인(`<name>@builtin`)이 목록에 섞이고 `installPath`가 없다.**
+  관측: `claude plugin list --json` 출력을 키별 타입·등장 건수, 그리고 `installPath` 유무 × scope·`enabled`·`notes`·
+  `version`·id 접미사·날짜 필드·키 집합으로 교차 집계(값은 보지 않음). `installed_plugins.json`의 id 집합·user
+  `enabledPlugins`·`plugins/marketplaces/` 디렉터리와 대조. 결과:
+  - `installPath`가 없는 항목은 **정확히 id가 `@builtin`인 항목**이다(양방향 전부 일치). 이들은 scope가 전부 `user`,
+    `version`이 전부 `"unknown"`, `installedAt`·`lastUpdated`가 없고, `installed_plugins.json`·`enabledPlugins`·마켓플레이스
+    디렉터리 어디에도 없다. **빈 격리 config 디렉터리에서도 7건이 나온다** — 설치가 아니라 CLI에 딸린 것이다.
+  - 새 키 `displayName`·`summary`·`category`(문자열)·`defaultEnabled`(boolean)는 **builtin에만** 붙는다(설치형 0건).
+    `enabled`는 관측한 전부에서 `defaultEnabled`와 같았다. `hasUserConfig`는 builtin 일부에도 붙는다.
+  - 새 키 `mcpServerNamespace`(문자열)는 **`mcpServers`가 있는 항목에만, 그 전부에** 붙는다. 값에 `/`가 없다.
+  - `noteDetails`에 새 type `dependencies-refused`가 나왔다 — 형태는 `{type, plugin}`으로 기존과 같고, 스키마의 `type`은
+    열거가 아닌 문자열이라 걸리지 않는다.
+  - 파급: strict 스키마가 builtin 항목의 `installPath` 누락·미지 키로 거부해 `scan`과, 실제 CLI를 격리 홈에서 부르는
+    `ac26-injection`·`move-rollback` 테스트가 멈췄다. 설치형 스키마의 `installPath`를 optional로 넓히지 않고 **id 접미사로
+    고르는 별도 strict 스키마**로 받는다(`@builtin`인데 `installPath`가 있으면 거부 — 판별의 fail-closed 축). `probe`는 builtin을
+    **자산으로 수집하지 않고 건수만 센다**(`scan` 요약 표시) — 자산에 넣으면 번들 수집이 "installPath를 읽지 못했다" 경고를,
+    `gen`이 `source_missing`(드리프트 조사)을 내 "경로 없음"을 엉뚱한 처방으로 바꾼다. 새 키는 모두 읽지 않는다.
+  - **env에 따라 목록이 달라진다 — 관측 도구의 env가 결과를 바꾼다.** ⓐ **ctk가 넘기는 env**(`ENV_WHITELIST_COMMON`과 같은
+    키로 재현): synced·builtin(계정 의존분 포함)이 나오고 session 스코프는 없다. ⓑ ctk가 넘기지 않는 env: `USER`를 빼면 synced
+    전부와 builtin 1건(`defaultEnabled:false`)이 **사라지고**(그 1건은 `USER`가 있어도 빈 격리 config에서는 나오지 않았다 —
+  원인은 미측정), `CLAUDE_CODE_PLUGIN_DIRS`(Claude Code 세션 안에서
+    상속됨)가 있으면 `scope:"session"`·id `@inline` 항목이 **생긴다**(`installPath` 있음, 날짜 없음). ctk의 화이트리스트가 이 변수를
+    지우므로 스키마는 `session`을 받지 않는다 — 나타나면 strict가 멈추고 다시 잰다. 세션 안에서 맨 `claude plugin list`로
+    잰 건수는 ctk가 보는 건수와 다르다.
+  - 미측정: 사용자 마켓플레이스 이름이 `builtin`인 설치형 플러그인(그런 항목은 builtin 스키마가 `installPath`·날짜를 미지 키로
+    거부해 `scan`이 멈춘다 — 테스트로만 고정). builtin을 사용자가 끄거나 켰을 때 설정에 어떻게 기록되는지.
+  - 후속 후보: **builtin을 자산으로 포함할지**(포함하면 Installation 스코프 신설과 번들 수집·`gen` 처방 분기가 필요하다).
 - `mcpServers`는 서버명을 키로 하는 **객체**다(배열 아님). 스파이크가 빈 배열만 관측해
   배열로 오판한 전례가 있다 — **빈 값은 타입을 알려주지 않는다.**
 - MCP 서버의 출처는 넷이다: `~/.claude.json` 루트 `mcpServers`(user) · 프로젝트 엔트리
