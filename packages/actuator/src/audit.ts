@@ -177,7 +177,7 @@ function fsErrorCode(err: unknown): string | undefined {
  * 실제 파일은 `$HOME/.claude.json`이라 엉뚱한(대개 없는) 파일을 감사했다.
  *
  * M2 수정 — 이전에는 모든 오류(ENOENT뿐 아니라 EISDIR·EACCES 등)를 "파일 없음"으로 뭉갰다.
- * "없음"과 "읽기 실패"를 구분한다(CLAUDE.md 안전 원칙 5) — ENOENT만 null(정상적인 부재)로
+ * "없음"과 "읽기 실패"를 구분한다(CLAUDE.md 안전 원칙 7) — ENOENT만 null(정상적인 부재)로
  * 취급하고, 그 외 오류는 그대로 던진다.
  */
 export function readClaudeJsonRawOrNull(claudeJsonAbs: string): string | null {

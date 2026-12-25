@@ -41,7 +41,7 @@ function sha256(text: string): string {
  * `ANTHROPIC_API_KEY` → `ANTHROPIC_AUTH_TOKEN` → `ant auth login` 프로파일 → Workload Identity
  * Federation. 따라서 env 하나만 보고 포기하면 `ant` 프로파일을 쓰는 사용자가 측정 가능한데도
  * `unmeasured`로 떨어진다. **인자 없는 생성자에 해석을 맡기고, 실패했을 때 그 원인을 구분한다**
- * (안전 원칙 5 — "없음"과 "실패"를 구분한다: 크레덴셜 부재와 호출 실패는 다른 상태다).
+ * (안전 원칙 7 — "없음"과 "실패"를 구분한다: 크레덴셜 부재와 호출 실패는 다른 상태다).
  *
  * AC-4.5는 그대로 유지된다 — 어느 경로로도 크레덴셜이 없으면 `unmeasured`이고 추정치는 넣지 않는다.
  */
@@ -156,7 +156,7 @@ export function classifyMeasurementFailure(err: unknown): OccupancyFailureKind {
 }
 
 /**
- * 크레덴셜 부재와 그 밖의 측정 실패를 구분한다(안전 원칙 5 — 두 상태를 뭉개면 사용자가 무엇을
+ * 크레덴셜 부재와 그 밖의 측정 실패를 구분한다(안전 원칙 7 — 두 상태를 뭉개면 사용자가 무엇을
  * 고쳐야 하는지 알 수 없다: 전자는 "로그인해라", 후자는 "네트워크·레이트리밋을 봐라"다).
  *
  * ⚠️ **SDK는 크레덴셜 미해석을 타입으로 알려주지 않는다** — 실측 결과 `AuthenticationError`도

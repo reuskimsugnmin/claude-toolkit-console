@@ -551,7 +551,7 @@ function restoreInternal(
  * 중단된 복원의 잔존물. 2-phase 복원은 대상을 삭제하지 않고 `.restore-evicted/<key>`로 퇴피시킨
  * 뒤 교체하므로, 그 사이에 프로세스가 죽으면 **사용자 파일이 evicted에만 존재**한다. 대상 자리는
  * 비어 있으므로 사용자에게는 "사라진" 것처럼 보인다 — 실제로는 복구 가능하다는 사실을 아무도
- * 알려주지 않는 것이 진짜 문제다(안전 원칙 5: 없음과 실패를 구분한다).
+ * 알려주지 않는 것이 진짜 문제다(안전 원칙 7: 없음과 실패를 구분한다).
  */
 export interface InterruptedRestore {
   readonly backupRoot: string;

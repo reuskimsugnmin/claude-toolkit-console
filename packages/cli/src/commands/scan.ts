@@ -262,7 +262,7 @@ export async function runScan(options: RunScanOptions = {}): Promise<ScanSummary
       );
     }
 
-    // B1 Step 5 — 번들 편입 실패·거부·미측정 사실을 조용히 버리지 않는다(안전 원칙 5).
+    // B1 Step 5 — 번들 편입 실패·거부·미측정 사실을 조용히 버리지 않는다(안전 원칙 7).
     // state가 "ok"가 아니면 그 부모의 하위 툴은 0건이 아니라 "읽지 못했다"(perParent가 null로
     // 이미 구분한다) — 여기서는 사용자가 볼 수 있는 문장으로만 옮긴다.
     for (const report of collected.bundled.perParent) {

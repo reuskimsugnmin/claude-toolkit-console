@@ -51,7 +51,7 @@ describe("actuator/backup — 백업(AC-2.3: 쓰기 직전 백업 존재 + 원�
     expect(readlinkSync(path.join(backupRoot, entry.storedRelPath!, "rel"))).toBe("sub/f.md");
   });
 
-  it("존재하지 않는 파일은 existed=false로만 기록한다(없음과 실패를 구분 — 안전 원칙 5)", () => {
+  it("존재하지 않는 파일은 existed=false로만 기록한다(없음과 실패를 구분 — 안전 원칙 7)", () => {
     const target = path.join(home, "does-not-exist.json");
     const { backupRoot } = beginBackupRun(home, "run2");
     const entry = backupFile(backupRoot, "to_settings", target);
