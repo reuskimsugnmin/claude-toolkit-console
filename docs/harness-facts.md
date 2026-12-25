@@ -21,6 +21,21 @@
   없다**(3/3, `plugin list`의 `enabled`와 일치). 관측: 다른 로컬(이전 CLI)에서 통과하던 `ctk scan`이
   이 머신에서 zod strict 실패. 파급: 스키마가 synced에만 날짜 생략을 허용하고, `enabled_at`을
   `=== true`가 아니라 `!== false`로 읽으며, 레지스트리에 없으므로 `move`는 거부한다.
+- **CLI 2.1.353(2026-12-25) — synced manifest 항목은 `marketplaceKind`에 따라 `generation`이 있거나 없다.** 관측: 실제
+  `plugins/synced/<계정>/manifest.json`의 최상위·`plugins[]` 키 집합과 타입, 계정 디렉터리의 하위 디렉터리 이름 형태(접미사만),
+  `plugin list --json`(ctk가 넘기는 env로 재현)의 synced `installPath`를 manifest에서 계산한 경로와 대조(값은 보지 않음). 결과:
+  - `generation`(정수)이 있는 항목은 전부 `marketplaceKind: "anthropic_catalog"`이고 디렉터리가 `<name>~g<N>`이다. **키가 아예 없는**
+    항목은 전부 `"account_uploads"`(계정에 직접 올린 플러그인)이고 디렉터리가 접미사 없는 `<name>`이다. 두 형태 모두 디렉터리 옆에
+    `<디렉터리>.meta.json` 사이드카가 있다. 최상위 키는 `checkedIds`·`idsOnSharedSecrets`·`appliedListIds`(배열)·`lastUpdated`(수)·`plugins`.
+  - `plugin list`의 synced `installPath`는 이제 **플러그인 디렉터리**이고 manifest 계산값과 전부 일치했다(2.1.284는 계정 디렉터리).
+  - 파급: `scan`이 `account_uploads` 항목을 "generation이 음이 아닌 정수가 아니다"로 번들 편입 거부했다 — CLI 형식 변경이 아니라
+    이 머신에 처음 생긴 설치 형태였고, 부재를 값 오류와 같은 분기로 뭉갠 것이 결함이었다(안전 원칙 7). `generation`이 없고 kind가
+    `account_uploads`일 때만 `<name>`을 쓰고, 그 밖의 부재 조합은 조합을 적어 거부한다(`probe/sources/plugins.ts` `syncedDirSegment`).
+    수정 뒤 실제 `scan`의 거부 경고 2→0(참고 경고는 그대로).
+  - 미측정: `generation` 없는 `anthropic_catalog`, `generation` 있는 `account_uploads` 조합(관찰된 적 없음 — 거부로 고정).
+  - 후속 후보: **synced 자산의 `source_ref`(머신 독립 필드)가 CLI 버전·세대마다 흔들린다.** `probe`가 `plugin list`의 `installPath`로
+    `source_ref`를 만들므로 2.1.284 머신은 계정 디렉터리, 2.1.353 머신은 `<name>~g<N>`을 내고 세대가 오를 때마다 바뀐다 — 같은
+    자산의 머신 독립 값이 머신·세대마다 달라진다. 이번에는 고치지 않았다.
 - **`claude plugin enable`이 `.claude.json`의 `pluginUsage`를 쓴다** (CLI 2.1.284, 2026-10-02). 그 id 항목
   하나만 바꾼다 — `usageCount` 보존, `lastUsedAt`=현재 시각, `lastUsedNumStartups`=0, 없으면 `usageCount: 0`으로
   생성. `disable`은 쓰지 않고 다른 항목은 바이트 그대로다. 관측: 격리 홈에서 install→disable→`enable -s project`
@@ -66,6 +81,17 @@
     거부해 `scan`이 멈춘다 — 테스트로만 고정). builtin을 사용자가 끄거나 켰을 때 설정에 어떻게 기록되는지.
   - 후속 후보: **builtin을 자산으로 포함할지**(포함하면 Installation 스코프 신설과 번들 수집·`gen` 처방 분기가 필요하다).
   - 후속 후보: run-log의 영속 `counts`에 builtin 제외 건수를 남길지(지금은 `scan` 요약에만 있어 실행 기록에서는 안 보인다).
+  - **`enabledPlugins`의 `@builtin` 키 — 0건(2026-12-25, 수동 관찰).** 관측: user `settings.json`·`settings.local.json`과
+    `~/.claude.json`의 프로젝트마다 `.claude/settings*.json`을 읽어 키 접미사만 셌다. `defaultEnabled:false`인 builtin이 꺼진 채로도
+    설정에는 아무것도 없었다 — 기본 상태는 기록되지 않는다(사용자가 켜고 끈 뒤의 기록은 여전히 미측정). 코드 축: `enabledPlugins`와
+    `pluginUsage`는 자산 id로 **조회만** 하고 키 집합을 자산과 대조하는 자리가 없어(`verify ac1`은 레지스트리·manifest 대조) 키가
+    생겨도 고아로 보이지 않는다. 단 `~/.claude.json`의 `pluginUsage`에는 **`plugin list`에 없는 `@builtin` 키도 있다** — 목록 밖에서
+    쓰인 내장 플러그인의 흔적이다(아래).
+  - **CLI 내장 플러그인이 `plugin list` 밖에서 MCP 서버를 제공한다(2026-12-25, 관찰).** 관측: 이 머신의 Claude Code 세션 도구 목록에
+    내장 플러그인이 등록한 MCP 서버가 있었는데, 그 플러그인은 `plugin list --json`(ctk env·세션 env 모두)에 없고 `pluginUsage`에만
+    `@builtin` 키로 있었다. 목록 안의 builtin은 `mcpServers`가 0건이었다. 파급: ctk의 MCP 출처 넷(user·local·`.mcp.json`·플러그인 번들)
+    어디에도 잡히지 않아 그 서버의 상시 비용은 ctk에서 보이지 않는다. 후속 후보(이름은 적지 않는다 — 계정·세션에 따라 다르다).
+  - 미측정: 사용자 마켓플레이스 이름이 `builtin`인 경우는 여전히 관찰 불가(위 항목).
   - `mcpServerNamespace`는 2.1.353에서 `mcpServers`와 양방향으로 동반했지만, 스키마는 "namespace가 있으면 `mcpServers`도
     있다" 한 방향만 강제한다 — 이전 CLI의 다른 머신은 namespace 없이 `mcpServers`만 낸다.
 - `mcpServers`는 서버명을 키로 하는 **객체**다(배열 아님). 스파이크가 빈 배열만 관측해
@@ -766,6 +792,26 @@ credential (server-side)"로 나온다. 로컬 프로파일 설정 상태만 보
 - **오류 형태**: 원인 코드는 `err.cause.code`가 아니라 **두 겹 아래**에 있다 —
   `APIConnectionError("Connection error.")` → `TypeError("fetch failed")` → `{code}`.
   한 겹만 보는 분류기는 이 케이스를 조용히 놓친다
+
+## `tokenizer_model` 기본값 변경 — 옛 기본값이 은퇴했다 (2026-12-25, 문서 근거 · 호출 0건)
+
+- 근거(공식 문서, 기억 아님): `https://platform.claude.com/docs/en/about-claude/model-deprecations` — `claude-sonnet-4-5-20250929`는
+  Retired(폐기 공지 2026-09-30, 은퇴 2026-11-30), 날짜 없는 `claude-sonnet-4-5`도 포함, 권장 대체 `claude-sonnet-5-6`. 릴리스 노트:
+  은퇴 모델로의 요청은 "will now return an error". `.../build-with-claude/token-counting` — "All active models support token counting"
+  (무료, RPM 제한), "Claude 4.7 and later … newer tokenizer … approximately 30 percent more tokens". `.../models/overview` — "Every
+  Claude model ID is a pinned snapshot, including the dateless IDs" — 4.6 세대부터 별칭을 해석해도 얻는 것이 없다.
+- 결정: 기본값을 `claude-sonnet-5-6`으로 바꿨다. **기존 카탈로그는 바뀌지 않는다**(`init`은 있는 `ctk.config.json`을 두고, 기본값은
+  필드가 없을 때만 닿는다 — `init-scan` 테스트가 고정). 옛 값으로 핀된 카탈로그의 `measure`는 은퇴 모델 오류를 받는다 — SDK 오류
+  타입상 404·400 어느 쪽이든 `api_error`이고, 그 안내가 `tokenizer_model` 처방에 닿지 않아 고쳤다(`measurementFailureHint`).
+- 실제 응답 형태는 **미측정**: 승인된 count_tokens 호출(합성 텍스트, 최대 2회)은 1회째가 `ant` 프로파일 크레덴셜 만료
+  (`WorkloadIdentityError` → `credential_expired`, 21ms — 요청이 나가지 않았다)로 끝나 재시도하지 않았다. 새 기본값의 성공과 은퇴
+  id의 상태 코드 둘 다 아직 잰 적이 없다.
+- 섞임 경로(코드): `measure`는 자산마다 바로 `occupancy.json`을 upsert하고(`cli/commands/measure.ts`) `listAllOccupancy`는 시점·모델과
+  무관하게 전수로 읽는다 — 설정을 바꾼 뒤 측정이 끊기거나 다른 머신이 옛 설정으로 재면 두 모델의 값이 한 목록에 섞인다. 차이가 약
+  30%라 순위가 실제로 뒤집힌다. 판정 `idleRankability`(core/usage/rank.ts) 하나를 순위·뷰모델·`usage`가 쓰고, 다른 모델 값은
+  `tokenizer_mismatch`로 건수와 함께 따로 보인다(0·조용한 제외 아님).
+- ⚠️ **AC-3.1의 60토큰 예산(`skill_description_budget_tokens`)은 옛 토크나이저로 정한 값이다.** 새 토크나이저 기준으로는 미측정이고
+  초과일 수 있다(같은 텍스트가 약 30% 커진다). 후속 후보 — 이번에는 예산을 바꾸지 않았다.
 
 ## 한국어 텍스트의 토큰 단가 (2026-08-24 실측, `claude-sonnet-4-5-20250929`)
 
