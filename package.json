@@ -20,7 +20,7 @@
     "release:seal": "node packages/cli/dist/bin/ctk.js verify seal --max-budget-usd 0.50 --timeout-sec 180"
   },
   "devDependencies": {
-    "@types/node": "20.19.43",
+    "@types/node": "22.20.8",
     "@typescript-eslint/utils": "8.67.0",
     "eslint": "10.8.1",
     "typescript": "5.9.3",
