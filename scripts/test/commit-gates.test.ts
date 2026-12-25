@@ -42,7 +42,7 @@ describe("gate-claude-md-lines", () => {
   });
 });
 
-describe("setup-hooks — 세 경우", () => {
+describe("setup-hooks — 네 경우", () => {
   const script = path.resolve(__dirname, "../setup-hooks.mjs");
   it("git 저장소가 아니면 건너뜀(종료 0)", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "ctk-nogit-"));
@@ -50,6 +50,19 @@ describe("setup-hooks — 세 경우", () => {
       const r = spawnSync("node", [script], { env: { ...process.env, CTK_HOOKS_ROOT: dir, GIT_CEILING_DIRECTORIES: path.dirname(dir) }, encoding: "utf8" });
       expect(r.status).toBe(0);
       expect(r.stdout).toContain("건너뜀");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("이미 다른 core.hooksPath가 있으면 덮어쓰지 않는다", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "ctk-keep-"));
+    try {
+      spawnSync("git", ["init", "-q", dir]);
+      spawnSync("git", ["config", "core.hooksPath", "other-hooks"], { cwd: dir });
+      const r = spawnSync("node", [script], { env: { ...process.env, CTK_HOOKS_ROOT: dir }, encoding: "utf8" });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain("덮어쓰지 않음");
+      expect(spawnSync("git", ["config", "core.hooksPath"], { cwd: dir, encoding: "utf8" }).stdout.trim()).toBe("other-hooks");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
