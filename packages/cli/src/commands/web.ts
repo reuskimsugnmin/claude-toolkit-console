@@ -163,11 +163,21 @@ export interface BuildViewModelOptions {
   includeProjects?: boolean | undefined;
 }
 
-export function buildViewModelFromCatalog(options: BuildViewModelOptions = {}): ConsoleViewModel {
-  const home = options.home ?? resolveHomeContext();
+/**
+ * 로컬 설정과 카탈로그 설정이 **둘 다** 있어야 뷰모델을 만들 수 있다. 둘 중 하나라도 없으면 `ctk init` 처방으로
+ * 끝낸다. 쓰기가 일어나는 호출(machine id 생성)보다 앞에서 부른다 — 판정할 수 없는 상태에서 환경을 바꾸지 않는다.
+ */
+function readInitializedCatalog(home: HomeContext): { catalogPath: string; tokenizerModel: string } {
   const localConfig = readLocalConfig(home);
   if (localConfig === null) throw new CatalogNotInitializedError();
-  const catalogPath = localConfig.catalog_path;
+  const catalogConfig = readCatalogConfig(localConfig.catalog_path);
+  if (catalogConfig === null) throw new CatalogNotInitializedError();
+  return { catalogPath: localConfig.catalog_path, tokenizerModel: catalogConfig.tokenizer_model };
+}
+
+export function buildViewModelFromCatalog(options: BuildViewModelOptions = {}): ConsoleViewModel {
+  const home = options.home ?? resolveHomeContext();
+  const { catalogPath, tokenizerModel } = readInitializedCatalog(home);
   const machine = readOrCreateMachineIdentity(home, "local-machine");
 
   const assets = listAllAssets(catalogPath);
@@ -184,8 +194,6 @@ export function buildViewModelFromCatalog(options: BuildViewModelOptions = {}): 
   );
 
   const { projects, projectsUnavailable } = collectProjectChoices(home, options.includeProjects !== false);
-  const catalogConfig = readCatalogConfig(catalogPath);
-  if (catalogConfig === null) throw new CatalogNotInitializedError();
 
   return buildConsoleViewModel({
     machineId: machine.machine_id,
@@ -198,7 +206,7 @@ export function buildViewModelFromCatalog(options: BuildViewModelOptions = {}): 
     lastScanAt: scannedAtIso,
     docPresence,
     unusedExpensiveLimit: options.unusedExpensive ?? 5,
-    tokenizerModel: catalogConfig.tokenizer_model,
+    tokenizerModel,
     now: options.now ?? new Date(),
   });
 }
@@ -378,9 +386,8 @@ export async function bindWithPortHandoff<T>(
  */
 export async function runWebServe(options: ServeOptions = {}): Promise<ServeResult> {
   const home = options.home ?? resolveHomeContext();
-  const localConfig = readLocalConfig(home);
-  if (localConfig === null) throw new CatalogNotInitializedError();
-  const catalogPath = localConfig.catalog_path;
+  // 시작 시점에 판정한다 — 서버가 뜬 뒤 조회마다 실패하면 처방을 볼 자리가 없다.
+  const { catalogPath } = readInitializedCatalog(home);
 
   const base = {
     getViewModel: () => buildViewModelFromCatalog({ ...options, home }),
