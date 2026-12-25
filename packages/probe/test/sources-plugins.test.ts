@@ -60,6 +60,28 @@ describe("probe/sources/plugins — id 기준 고유 집계 + install_scope/enab
       "demo-plugin@demo-marketplace",
     ]);
     expect(result.assets.every((a) => a.kind === "plugin")).toBe(true);
+    expect(result.builtinExcluded).toBe(0); // 반대 축 — builtin이 없으면 0건이다
+  });
+
+  it("CLI 2.1.353 — `@builtin` 항목은 자산·설치로 만들지 않고 builtinExcluded로 센다(installPath 부재를 경로로 삼키지 않는다)", async () => {
+    fixture = buildFixtureHome();
+    // 실제 파서를 지나는 합성 픽스처 — 설치형 4건(local 중복 포함) + builtin 2건
+    const sampleAbs = path.resolve(import.meta.dirname, "../../../fixtures/harness/plugin-list.sample.json");
+    const result = await collectPlugins({
+      home: fixture.home,
+      machineId: "m1",
+      cwd: fixture.home.ctkHome,
+      timeoutSec: 5,
+      spawnFn: fakeSpawn(readFileSync(sampleAbs, "utf8")),
+    });
+    expect(result.builtinExcluded).toBe(2);
+    expect(result.assets.map((a) => a.id).sort()).toEqual([
+      "demo-bare@demo-marketplace",
+      "demo-local@demo-marketplace",
+      "demo-plugin@demo-marketplace",
+    ]);
+    expect(result.assets.every((a) => a.source_ref !== undefined && a.source_ref.length > 0)).toBe(true);
+    expect(result.installations.some((i) => i.asset_id.endsWith("@builtin"))).toBe(false);
   });
 
   it("설치 차원(install_scope + project_path_hash)은 installed_plugins.json 직독에서 온다 — user 1건 + local 2건", async () => {

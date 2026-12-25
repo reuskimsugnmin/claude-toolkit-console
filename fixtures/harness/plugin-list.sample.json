@@ -7,7 +7,8 @@
     "installPath": "/synthetic/plugins/cache/demo-marketplace/demo-plugin/1.0.0",
     "installedAt": "2026-08-01T00:00:00.000Z",
     "lastUpdated": "2026-08-01T00:00:00.000Z",
-    "mcpServers": { "demo-server": { "type": "http", "url": "https://mcp.example.com/mcp" } }
+    "mcpServers": { "demo-server": { "type": "http", "url": "https://mcp.example.com/mcp" } },
+    "mcpServerNamespace": "demo-plugin-ns"
   },
   {
     "id": "demo-bare@demo-marketplace",
@@ -37,5 +38,26 @@
     "installedAt": "2026-08-02T00:00:00.000Z",
     "lastUpdated": "2026-08-02T00:00:00.000Z",
     "projectPath": "/synthetic/projects/beta"
+  },
+  {
+    "id": "demo-builtin@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Demo Builtin",
+    "summary": "Synthetic built-in plugin for parser tests",
+    "category": "demo-category",
+    "defaultEnabled": true
+  },
+  {
+    "id": "demo-builtin-off@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": false,
+    "hasUserConfig": true,
+    "displayName": "Demo Builtin Off",
+    "summary": "Synthetic built-in plugin, disabled by default",
+    "category": "demo-category",
+    "defaultEnabled": false
   }
 ]
