@@ -495,6 +495,59 @@ describe("probe/sources/bundled — synced 플러그인 하위 툴 편입 (ROADM
     expect(result.assets).toEqual([]);
   });
 
+  // CLI 2.1.353 실측 형태 — 항목 키 전부를 담는다(값은 합성). generation 키는 marketplaceKind에 따라 있거나 없다.
+  const syncedEntry = (name: string, kind: string, generation?: number): Record<string, unknown> => ({
+    createdAt: "2026-01-01T00:00:00.000Z",
+    description: "synthetic",
+    installationPreference: "available",
+    marketplaceId: "mkt-synthetic",
+    marketplaceKind: kind,
+    marketplaceName: "synthetic",
+    name,
+    pluginId: "plugin-synthetic",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    version: "1.0.0",
+    ...(generation === undefined ? {} : { generation }),
+  });
+  const writeSyncedManifest = (home: HomeContext, plugins: Record<string, unknown>[]): string => {
+    const accountDir = path.join(home.ctkConfigDir, "plugins", "synced", "acct-synthetic");
+    mkdirSync(accountDir, { recursive: true });
+    const manifest = { checkedIds: [], idsOnSharedSecrets: [], lastUpdated: 1, plugins, appliedListIds: [] };
+    writeFileSync(path.join(accountDir, "manifest.json"), JSON.stringify(manifest), "utf8");
+    return accountDir;
+  };
+
+  it("generation 키가 없는 account_uploads 항목은 접미사 없는 <name> 디렉터리에서 편입한다(CLI 2.1.353 실측)", () => {
+    fixture = buildHome();
+    const accountDir = writeSyncedManifest(fixture.home, [syncedEntry("up", "account_uploads"), syncedEntry("cat", "anthropic_catalog", 3)]);
+    writeSkill(path.join(accountDir, "up"), "up-skill", "up-skill");
+    writeSkill(path.join(accountDir, "cat~g3"), "cat-skill", "cat-skill");
+    const result = collectBundled({ home: fixture.home, pluginIds: ["up@synced", "cat@synced"] });
+    expect(result.perParent.map((p) => p.state)).toEqual(["ok", "ok"]);
+    expect(result.assets.map((a) => a.id).sort()).toEqual(["cat@synced:skill:cat-skill", "up@synced:skill:up-skill"]);
+    // gen 축(단일 관문의 다른 입구)도 같은 경로를 낸다.
+    expect(findPluginInstallPath(fixture.home, "up@synced")).toEqual({ ok: true, absPath: path.join(accountDir, "up") });
+  });
+
+  it.each([
+    ["다른 kind", "anthropic_catalog", '"anthropic_catalog"'],
+    ["kind 없음", undefined, "없음"],
+  ])("generation 부재 + %s는 미실측 조합으로 거부하고 조합을 진단에 적는다", (_label, kind, shown) => {
+    fixture = buildHome();
+    const entry = syncedEntry("demo", "x");
+    if (kind === undefined) delete entry.marketplaceKind;
+    else entry.marketplaceKind = kind;
+    const accountDir = writeSyncedManifest(fixture.home, [entry]);
+    // 경로 후보 두 형태를 모두 실제로 만든다 — 없으면 규칙이 없어도 "없음"으로 떨어져 엉뚱한 이유로 초록이 된다.
+    writeSkill(path.join(accountDir, "demo"), "s", "s");
+    const result = collectBundled({ home: fixture.home, pluginIds: ["demo@synced"] });
+    expect(result.perParent[0]?.state).toBe("install_path_rejected");
+    expect(result.assets).toEqual([]);
+    const verdict = findPluginInstallPath(fixture.home, "demo@synced");
+    expect(verdict.ok).toBe(false);
+    expect(verdict.ok ? "" : verdict.reason).toContain(`generation 없음 + marketplaceKind ${shown}`);
+  });
+
   it("세대가 정수가 아니면 경로로 쓰지 않는다", () => {
     fixture = buildHome();
     makeSynced(fixture.home, [{ name: "demo", generation: "2/../../x" }]);
