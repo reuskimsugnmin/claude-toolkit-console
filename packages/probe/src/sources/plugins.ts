@@ -1,18 +1,17 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  isBuiltinPluginListEntry,
   normalizePath,
   parseInstalledPluginsFile,
   parseKnownMarketplacesFile,
   parsePluginDetails,
   parsePluginList,
+  partitionPluginListItems,
   parseSettingsFile,
   toRepoLink,
   type Asset,
   type Installation,
   type PluginDetails,
-  type PluginListEntry,
   type RegistryScope,
   type RepoLink,
 } from "@ctk/core";
@@ -105,15 +104,7 @@ export async function collectPlugins(options: CollectPluginsOptions): Promise<Pl
     throw new ParseSchemaMismatchError("claude plugin list --json (zod strict)", cause);
   }
   // 이 아래는 설치형 항목만 본다 — 타입이 `installPath: string`을 보장하므로 "경로가 없을 수도" 분기가 없다.
-  const entries: PluginListEntry[] = [];
-  let builtinExcluded = 0;
-  for (const item of items) {
-    if (isBuiltinPluginListEntry(item)) {
-      builtinExcluded++;
-      continue;
-    }
-    entries.push(item);
-  }
+  const { installed: entries, builtinExcluded } = partitionPluginListItems(items);
 
   // 요구사항 6 — 저장소 링크의 유일한 출처. 파일이 없거나 파싱에 실패하면 링크를 비워 둘 뿐
   // 스캔을 실패시키지 않는다(링크는 부가 정보다). 다만 **비운 것과 "로컬 출처라 URL이 없는 것"은

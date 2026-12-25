@@ -3,6 +3,7 @@ import {
   BuiltinPluginListEntrySchema,
   isBuiltinPluginListEntry,
   parsePluginList,
+  partitionPluginListItems,
   PluginListEntrySchema,
   PluginListSchema,
   parseTranscriptRow,
@@ -181,6 +182,16 @@ describe("plugin-list.schema — CLI 2.1.353 드리프트(builtin 항목 · mcpS
     expect(nsOnly.success).toBe(false);
     expect(nsOnly.success ? [] : nsOnly.error.issues.map((i) => i.message)).toContain("mcpServerNamespace requires mcpServers");
     expect(PluginListEntrySchema.safeParse({ ...installed, mcpServers: { s: {} } }).success).toBe(true);
+  });
+
+  it("partitionPluginListItems — 설치형 목록에 builtin이 하나도 없고, 뺀 건수를 정확히 센다", () => {
+    const items = parsePluginList([installed, builtin, { ...builtin, id: "demo-builtin-b@builtin" }]);
+    const { installed: kept, builtinExcluded } = partitionPluginListItems(items);
+    expect(kept.map((e) => e.id)).toEqual(["demo-plugin@demo-marketplace"]);
+    expect(kept.some((e) => e.id.endsWith("@builtin"))).toBe(false);
+    expect(builtinExcluded).toBe(2);
+    // 반대 축 — builtin이 없으면 전부 남고 0건이다
+    expect(partitionPluginListItems(parsePluginList([installed]))).toEqual({ installed: [installed], builtinExcluded: 0 });
   });
 
   it("noteDetails의 새 type `dependencies-refused`({type, plugin})를 받는다", () => {

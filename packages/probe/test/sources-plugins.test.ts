@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { diffById } from "@ctk/core";
 import { collectPlugins } from "../src/sources/plugins.js";
 import { CommandFailedError } from "../src/sources/errors.js";
 import type { SpawnClaudeOptions, SpawnClaudeResult } from "../src/harness/spawn-claude.js";
@@ -82,6 +83,38 @@ describe("probe/sources/plugins — id 기준 고유 집계 + install_scope/enab
     ]);
     expect(result.assets.every((a) => a.source_ref !== undefined && a.source_ref.length > 0)).toBe(true);
     expect(result.installations.some((i) => i.asset_id.endsWith("@builtin"))).toBe(false);
+  });
+
+  it("설치형은 같고 builtin 집합만 다른 두 입력 — 스냅샷에 들어갈 자산·설치 레코드가 같다(builtin 변화가 설치 드리프트로 보이지 않는다)", async () => {
+    fixture = buildFixtureHome();
+    const builtin = (name: string, enabled: boolean) => ({
+      id: `${name}@builtin`,
+      version: "unknown",
+      scope: "user",
+      enabled,
+      displayName: name,
+      summary: "Synthetic",
+      category: "demo-category",
+      defaultEnabled: enabled,
+    });
+    const base = JSON.parse(PLUGIN_LIST_STDOUT) as unknown[];
+    const run = (extra: unknown[]) =>
+      collectPlugins({
+        home: fixture.home,
+        machineId: "m1",
+        cwd: fixture.home.ctkHome,
+        timeoutSec: 5,
+        spawnFn: fakeSpawn(JSON.stringify([...base, ...extra])),
+      });
+    const before = await run([builtin("demo-a", true)]);
+    const after = await run([builtin("demo-b", false), builtin("demo-c", true)]);
+    expect([before.builtinExcluded, after.builtinExcluded]).toEqual([1, 2]);
+    // doctor --drift의 diff 키를 여기서 다시 쓰지 않는다(키 포맷 사본) — 레코드 전체가 같으면 어떤 키로도 diff가 빈다.
+    expect(after.installations).toEqual(before.installations);
+    expect(after.assets).toEqual(before.assets);
+    const diff = diffById(before.installations, after.installations, (i) => JSON.stringify(i));
+    expect([diff.added, diff.removed]).toEqual([[], []]);
+    expect(diff.unchanged.length).toBeGreaterThan(0); // 공허한 통과가 아니다
   });
 
   it("설치 차원(install_scope + project_path_hash)은 installed_plugins.json 직독에서 온다 — user 1건 + local 2건", async () => {

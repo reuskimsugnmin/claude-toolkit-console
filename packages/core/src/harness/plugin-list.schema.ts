@@ -113,6 +113,23 @@ export function isBuiltinPluginListEntry(item: PluginListItem): item is BuiltinP
   return item.id.endsWith(BUILTIN_PLUGIN_ID_SUFFIX);
 }
 
+/**
+ * 파싱 결과를 설치형 목록과 builtin 개수로 나누는 순수 함수 — `collectPlugins`가 이것만 지난다.
+ * 제외 규칙을 여기 한 곳에 두고 테스트가 이 함수의 `installed`에 builtin이 없음을 직접 단언한다.
+ */
+export function partitionPluginListItems(items: readonly PluginListItem[]): { installed: PluginListEntry[]; builtinExcluded: number } {
+  const installed: PluginListEntry[] = [];
+  let builtinExcluded = 0;
+  for (const item of items) {
+    if (isBuiltinPluginListEntry(item)) {
+      builtinExcluded++;
+      continue;
+    }
+    installed.push(item);
+  }
+  return { installed, builtinExcluded };
+}
+
 function isBuiltinId(raw: unknown): boolean {
   if (typeof raw !== "object" || raw === null) return false;
   const id = (raw as { id?: unknown }).id;
