@@ -40,7 +40,6 @@ import {
   fromOffsetCacheDirtyMap,
   fromTokenCacheDirtyMap,
   listAllAssets,
-  readCatalogConfig,
   readOffsetCache,
   readOffsetCacheAtPath,
   readTokenCache,
@@ -50,8 +49,8 @@ import {
   writeRunLog,
   writeSnapshot,
 } from "@ctk/sync";
-import { readLocalConfig, readOrCreateMachineIdentity } from "../local-config.js";
-import { CatalogNotInitializedError } from "./scan.js";
+import { readOrCreateMachineIdentity } from "../local-config.js";
+import { readInitializedCatalog } from "../initialized-catalog.js";
 
 /**
  * cli/src/commands/measure.ts — `ctk measure` (plan §4 Step 3). 두 축을 한 실행에서 갱신한다:
@@ -189,12 +188,9 @@ function laterTimestamp(a: string | null, b: string | null): string | null {
 export async function runMeasure(options: RunMeasureOptions = {}): Promise<MeasureSummary> {
   const startedAt = new Date();
   const home = resolveHomeContext();
-  const localConfig = readLocalConfig(home);
-  if (localConfig === null) throw new CatalogNotInitializedError();
-  const catalogPath = localConfig.catalog_path;
+  // 판정할 수 없는 상태면 쓰기(machine id 생성)보다 먼저 끝낸다 — `web`·`usage`와 같은 관문.
+  const { catalogPath, catalogConfig } = readInitializedCatalog(home);
   const machine = readOrCreateMachineIdentity(home, "local-machine");
-  const catalogConfig = readCatalogConfig(catalogPath);
-  if (catalogConfig === null) throw new CatalogNotInitializedError();
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   const countTokensFn = options.countTokensFn ?? countTokensMeasured;

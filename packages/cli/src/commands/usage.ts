@@ -11,9 +11,9 @@ import {
   type UsageMetric,
 } from "@ctk/core";
 import { resolveHomeContext } from "@ctk/probe";
-import { listAllOccupancy, readCatalogConfig } from "@ctk/sync";
-import { readLocalConfig, readOrCreateMachineIdentity } from "../local-config.js";
-import { CatalogNotInitializedError } from "./scan.js";
+import { listAllOccupancy } from "@ctk/sync";
+import { readOrCreateMachineIdentity } from "../local-config.js";
+import { readInitializedCatalog } from "../initialized-catalog.js";
 
 /**
  * cli/src/commands/usage.ts — `ctk usage --unused-expensive N` (AC-4.6). `ctk measure`가 마지막으로
@@ -137,12 +137,8 @@ export interface UsageReport {
 
 export function runUsage(options: { unusedExpensive: number }): UsageReport {
   const home = resolveHomeContext();
-  const localConfig = readLocalConfig(home);
-  if (localConfig === null) throw new CatalogNotInitializedError();
-  const catalogPath = localConfig.catalog_path;
   // 판정할 수 없는 상태면 쓰기(machine id 생성)보다 먼저 끝낸다.
-  const catalogConfig = readCatalogConfig(catalogPath);
-  if (catalogConfig === null) throw new CatalogNotInitializedError();
+  const { catalogPath, catalogConfig } = readInitializedCatalog(home);
   const machine = readOrCreateMachineIdentity(home, "local-machine");
 
   const latest = findLatestMeasureSnapshot(catalogPath, machine.machine_id);

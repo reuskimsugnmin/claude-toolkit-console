@@ -5,13 +5,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import { resolveHomeContext, type HomeContext } from "@ctk/probe";
 import { buildViewModelFromCatalog, runWebServe } from "../src/commands/web.js";
 import { CatalogNotInitializedError } from "../src/commands/scan.js";
+import { runMeasure } from "../src/commands/measure.js";
+import { runUsage } from "../src/commands/usage.js";
 
 /**
  * 로컬 설정(`~/.config/ctk/config.json`)은 있는데 카탈로그 설정(`<catalog>/ctk.config.json`)이 없으면
  * 뷰모델을 만들 수 없다. 이 상태를 **시작 시점에** 알려야 한다 — 서버가 뜬 뒤 조회마다 500이 나면 사용자는
  * 처방(`ctk init`)을 볼 자리가 없다. 판정은 쓰기가 일어나는 호출(machine id 생성)보다 앞이어야 한다.
  */
-describe("ctk web — 카탈로그 설정이 없으면 시작 전에 거부한다", () => {
+describe("ctk web·measure·usage — 카탈로그 설정이 없으면 쓰기 전에 거부한다", () => {
   const homes: string[] = [];
   afterEach(() => {
     for (const h of homes.splice(0)) rmSync(h, { recursive: true, force: true });
@@ -48,6 +50,25 @@ describe("ctk web — 카탈로그 설정이 없으면 시작 전에 거부한�
     const { home, machineJson } = homeWithoutCatalogConfig();
     expect(() => buildViewModelFromCatalog({ home })).toThrow(CatalogNotInitializedError);
     expect(existsSync(machineJson)).toBe(false);
+  });
+
+  it.each([
+    ["measure", () => runMeasure({ noCredentialsOk: true })],
+    ["usage", async () => runUsage({ unusedExpensive: 5 })],
+  ] as const)("같은 관문 — ctk %s도 machine id를 만들기 전에 CatalogNotInitializedError로 끝난다", async (_name, run) => {
+    const { home, machineJson } = homeWithoutCatalogConfig();
+    const saved = { CTK_HOME: process.env.CTK_HOME, CTK_CONFIG_DIR: process.env.CTK_CONFIG_DIR };
+    process.env.CTK_HOME = home.ctkHome;
+    delete process.env.CTK_CONFIG_DIR;
+    try {
+      await expect(run()).rejects.toBeInstanceOf(CatalogNotInitializedError);
+      expect(existsSync(machineJson)).toBe(false);
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
   });
 
   it("반대 축 — 카탈로그 설정이 있으면 뷰모델을 만든다", () => {

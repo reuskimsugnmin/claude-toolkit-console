@@ -18,12 +18,12 @@ import {
   type UsageMetric,
 } from "@ctk/core";
 import { listKnownProjectPaths, resolveHomeContext, type HomeContext } from "@ctk/probe";
-import { listAllAssets, listAllOccupancy, readCatalogConfig, readCatalogIndex } from "@ctk/sync";
+import { listAllAssets, listAllOccupancy, readCatalogIndex } from "@ctk/sync";
 import { startReadonlyServer, type AssetDocKind, type ListeningServer } from "@ctk/web";
 import { classifyAssetDocState } from "@ctk/gen";
 import { createActionHandlers, createSessionToken } from "./web-actions.js";
-import { readLocalConfig, readOrCreateMachineIdentity } from "../local-config.js";
-import { CatalogNotInitializedError } from "./scan.js";
+import { readOrCreateMachineIdentity } from "../local-config.js";
+import { readInitializedCatalog } from "../initialized-catalog.js";
 
 /**
  * cli/src/commands/web.ts — Step 6a. 지금은 `--export-view-model`만 구현한다.
@@ -163,21 +163,10 @@ export interface BuildViewModelOptions {
   includeProjects?: boolean | undefined;
 }
 
-/**
- * 로컬 설정과 카탈로그 설정이 **둘 다** 있어야 뷰모델을 만들 수 있다. 둘 중 하나라도 없으면 `ctk init` 처방으로
- * 끝낸다. 쓰기가 일어나는 호출(machine id 생성)보다 앞에서 부른다 — 판정할 수 없는 상태에서 환경을 바꾸지 않는다.
- */
-function readInitializedCatalog(home: HomeContext): { catalogPath: string; tokenizerModel: string } {
-  const localConfig = readLocalConfig(home);
-  if (localConfig === null) throw new CatalogNotInitializedError();
-  const catalogConfig = readCatalogConfig(localConfig.catalog_path);
-  if (catalogConfig === null) throw new CatalogNotInitializedError();
-  return { catalogPath: localConfig.catalog_path, tokenizerModel: catalogConfig.tokenizer_model };
-}
-
 export function buildViewModelFromCatalog(options: BuildViewModelOptions = {}): ConsoleViewModel {
   const home = options.home ?? resolveHomeContext();
-  const { catalogPath, tokenizerModel } = readInitializedCatalog(home);
+  const { catalogPath, catalogConfig } = readInitializedCatalog(home);
+  const tokenizerModel = catalogConfig.tokenizer_model;
   const machine = readOrCreateMachineIdentity(home, "local-machine");
 
   const assets = listAllAssets(catalogPath);
