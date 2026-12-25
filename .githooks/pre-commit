@@ -1,0 +1,9 @@
+#!/bin/sh
+# main에 직접 커밋하지 못하게 막는다. 로컬 전용이며 `git commit --no-verify`로 우회된다.
+branch=$(git symbolic-ref --short -q HEAD)
+if [ "$branch" = "main" ]; then
+  echo "pre-commit: main에 직접 커밋할 수 없습니다." >&2
+  echo "  작업 브랜치를 만드세요: git switch -c <type>/<주제>  (이미 스테이징한 변경은 그대로 따라옵니다)" >&2
+  exit 1
+fi
+exit 0

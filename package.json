@@ -6,6 +6,7 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "prepare": "node scripts/setup-hooks.mjs",
     "build": "tsc -b tsconfig.json",
     "typecheck": "tsc -b tsconfig.json",
     "ctk": "pnpm build && node packages/cli/dist/bin/ctk.js",
