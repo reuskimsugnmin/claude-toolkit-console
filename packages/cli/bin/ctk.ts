@@ -138,6 +138,7 @@ async function main(): Promise<void> {
         );
         console.log(`  Installation: ${summary.installationCount}건, Toggle: ${summary.toggleCount}건`);
         console.log(`  스코프 분포: ${JSON.stringify(summary.scopeDistribution)}`);
+        console.log(`  CLI 내장(builtin) 플러그인: ${summary.builtinPluginsExcluded}건 — 자산으로 수집하지 않는다`);
         for (const warning of summary.warnings) {
           console.warn(`  ⚠️ ${warning}`);
         }

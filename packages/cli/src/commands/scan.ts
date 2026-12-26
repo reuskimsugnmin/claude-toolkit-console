@@ -39,6 +39,8 @@ export interface ScanSummary {
   installationCount: number;
   toggleCount: number;
   scopeDistribution: Record<string, number>;
+  /** `claude plugin list`에 나왔지만 자산으로 수집하지 않은 CLI 내장(`@builtin`) 플러그인 수 — `collectPlugins`의 신호를 읽는 자리. */
+  builtinPluginsExcluded: number;
   durationMs: number;
   /**
    * 스캔은 성공했지만 사용자가 알아야 하는 열화 — 손상된 인덱스, 파싱 못 한 자산 파일 등.
@@ -316,6 +318,7 @@ export async function runScan(options: RunScanOptions = {}): Promise<ScanSummary
       installationCount: installations.length,
       toggleCount: toggles.length,
       scopeDistribution: countScopes(installations),
+      builtinPluginsExcluded: collected.plugins.builtinExcluded,
       durationMs: finishedAt.getTime() - startedAt.getTime(),
       warnings,
     };
