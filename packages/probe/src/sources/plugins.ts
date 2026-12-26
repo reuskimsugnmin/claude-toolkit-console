@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   normalizePath,
@@ -376,8 +376,30 @@ export function validatePluginInstallPathEntry(home: HomeContext, assetId: strin
     return { ok: false, state: "install_path_rejected", reason: entry.rejected, rejectedPath: "(synced manifest)" };
   }
   const validated = validateInstallPath(home, entry.path);
+  if (!assetId.endsWith(SYNCED_ID_SUFFIX)) return validated;
+  if (validated.ok) {
+    // synced 경로는 manifest 이름으로 조립한다 — 같은 이름의 **파일**이 있으면 그 파일이 설치 경로로 받아들여진다.
+    // 경계 검사(validateInstallPath)를 지난 뒤라 링크는 경계 안을 가리킨다. 디렉터리가 아니면 고르지 않는다.
+    let isDir: boolean;
+    try {
+      isDir = statSync(validated.absPath).isDirectory();
+    } catch (err) {
+      // 없음(ENOENT)과 읽기 실패를 뭉개지 않는다(안전 원칙 7) — 그 밖의 오류는 코드만 실어 거부한다(경로는 싣지 않는다).
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") return { ok: false, state: "install_path_missing", reason: "synced 플러그인 디렉터리가 디스크에 없다" };
+      const shown = typeof code === "string" && /^[A-Z0-9_]{1,20}$/.test(code) ? code : "코드 없음";
+      return {
+        ok: false,
+        state: "install_path_rejected",
+        reason: `synced 플러그인 디렉터리를 확인하지 못했다(${shown})`,
+        rejectedPath: "(synced manifest)",
+      };
+    }
+    return isDir
+      ? validated
+      : { ok: false, state: "install_path_rejected", reason: "synced 플러그인 경로가 디렉터리가 아니다", rejectedPath: "(synced manifest)" };
+  }
   // synced 경로의 사유에는 계정 디렉터리 이름이 섞인다(재심 신규) — scan 경고·웹 응답으로 나가므로 고정 문구로 바꾼다.
-  if (validated.ok || !assetId.endsWith(SYNCED_ID_SUFFIX)) return validated;
   return validated.state === "install_path_missing"
     ? { ok: false, state: "install_path_missing", reason: "synced 플러그인 디렉터리가 디스크에 없다" }
     : { ...validated, reason: "synced 플러그인 디렉터리가 <config>/plugins 경계 검증을 통과하지 못했다" };
@@ -386,11 +408,50 @@ export function validatePluginInstallPathEntry(home: HomeContext, assetId: strin
 /** manifest의 `name`이 경로 세그먼트 하나로만 쓰이게 한다 — `/`·`..`·선행 점을 막는다. */
 const SAFE_SYNCED_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
+/** `generation` 키가 **없는** 항목 중 경로를 정할 수 있는 유일한 실측 조합(CLI 2.1.353, 2026-12-25). */
+const SYNCED_NO_GENERATION_KIND = "account_uploads";
+
+/** `generation`이 **있는** 항목의 실측 kind(CLI 2.1.353). 이전 CLI의 항목에는 kind 키 자체가 없다. */
+const SYNCED_GENERATION_KIND = "anthropic_catalog";
+
+/** 진단은 scan 경고·웹 응답으로 나간다 — 식별자 형태가 아닌 값은 옮기지 않고 타입만 적는다. */
+function describeSyncedKind(kind: unknown): string {
+  return typeof kind === "string" && /^[a-z_]{1,40}$/.test(kind) ? `"${kind}"` : kind === undefined ? "없음" : `(${typeof kind})`;
+}
+
+/**
+ * manifest 항목 하나의 디렉터리 이름. 실측(CLI 2.1.353): `generation`이 있는 항목은 전부
+ * `marketplaceKind: "anthropic_catalog"`이고 디렉터리가 `<name>~g<generation>`, **키가 아예 없는** 항목은 전부
+ * `"account_uploads"`이고 디렉터리가 `<name>`이다(CLI의 `plugin list` `installPath`도 같은 경로를 냈다).
+ * 값이 틀린 `generation`과 **부재**는 다른 상태다(안전 원칙 7) — 부재는 실측한 한 조합에서만 경로로 쓰고,
+ * 그 밖의 부재 조합은 어떤 조합인지 적어 거부한다(미실측). 반대로 `generation`이 **있는** `account_uploads`도
+ * 관찰된 적 없는 조합이라 거부한다. kind 일치를 무조건 요구하지는 않는다 — 이전 CLI의 manifest는 `{name, generation}`뿐이다.
+ */
+function syncedDirSegment(entry: Record<string, unknown>, name: string, toPath: (segment: string) => string): PluginInstallPathEntry {
+  if (!("generation" in entry)) {
+    const kind = entry.marketplaceKind;
+    if (kind === SYNCED_NO_GENERATION_KIND) return { path: toPath(name) };
+    return { rejected: `synced manifest의 미실측 조합 — generation 없음 + marketplaceKind ${describeSyncedKind(kind)}(경로 규칙을 실측한 조합은 ${SYNCED_NO_GENERATION_KIND}뿐이다)` };
+  }
+  // 통과 조건으로 쓴다(안전 원칙 6) — kind 키가 아예 없는 옛 형태(`{name, generation}`)와 정확히 anthropic_catalog만
+  // `<name>~g<N>`을 쓴다. 다른 문자열·문자열이 아닌 값은 관찰된 적 없는 조합이다.
+  const kindAbsent = !("marketplaceKind" in entry);
+  if (!kindAbsent && entry.marketplaceKind !== SYNCED_GENERATION_KIND) {
+    return { rejected: `synced manifest의 미실측 조합 — generation 있음 + marketplaceKind ${describeSyncedKind(entry.marketplaceKind)}(실측한 조합은 kind 없음·${SYNCED_GENERATION_KIND}뿐이다)` };
+  }
+  const generation = entry.generation;
+  if (typeof generation !== "number" || !Number.isInteger(generation) || generation < 0) {
+    return { rejected: "synced manifest의 generation이 음이 아닌 정수가 아니다" };
+  }
+  return { path: toPath(`${name}~g${generation}`) };
+}
+
 /**
  * ROADMAP D5 — synced(claude.ai 계정 동기화) 플러그인의 설치 경로. `installed_plugins.json`에 없고
- * `plugin list`의 `installPath`는 플러그인이 아니라 **계정 디렉터리**다. 실측(CLI 2.1.284, 3/3):
+ * `plugin list`의 `installPath`는 CLI 2.1.284에서 플러그인이 아니라 **계정 디렉터리**였다(2.1.353은 플러그인
+ * 디렉터리를 낸다 — 버전마다 달라 출처로 쓰지 않는다). 실측(CLI 2.1.284, 3/3):
  * `<config>/plugins/synced/<계정>/<name>~g<generation>/`, 목록은 같은 계정의 `manifest.json`
- * `plugins[]{name, generation}`. 조립을 금지하는 번들 축의 원칙(`bundled.ts`)에서 벗어나는 유일한
+ * `plugins[]{name, generation}`. `generation`이 없는 항목의 규칙은 `syncedDirSegment`. 조립을 금지하는 번들 축의 원칙(`bundled.ts`)에서 벗어나는 유일한
  * 자리라 **출처를 manifest로 한정한다.** 이름·세대가 어긋나거나 id가 중복되면 고르지 않고 거부로
  * 싣는다(보안 심사 M2·L2). manifest 형태가 틀리면 레지스트리처럼 던진다. 디렉터리가 없으면 0건.
  */
@@ -421,14 +482,13 @@ export function readSyncedPluginInstallPaths(home: HomeContext): Map<string, Plu
     }
     const plugins = typeof manifest === "object" ? (manifest as { plugins?: unknown }).plugins : undefined;
     if (!Array.isArray(plugins)) throw new ParseSchemaMismatchError("synced manifest.json (plugins[] 아님)", "계정 디렉터리 하나의 manifest 형태가 다르다");
-    for (const entry of plugins as { name?: unknown; generation?: unknown }[]) {
-      const { name, generation } = entry ?? {};
+    for (const entry of plugins as Record<string, unknown>[]) {
+      const name = entry?.name;
       if (typeof name !== "string") throw new ParseSchemaMismatchError("synced manifest.json (plugins[].name 아님)", "계정 디렉터리 하나의 manifest 형태가 다르다");
       const id = `${name}${SYNCED_ID_SUFFIX}`;
       let candidate: PluginInstallPathEntry;
       if (!SAFE_SYNCED_NAME.test(name)) candidate = { rejected: "synced manifest의 이름이 안전한 경로 세그먼트가 아니다" };
-      else if (typeof generation !== "number" || !Number.isInteger(generation) || generation < 0) candidate = { rejected: "synced manifest의 generation이 음이 아닌 정수가 아니다" };
-      else candidate = { path: path.join(syncedRoot, account, `${name}~g${generation}`) };
+      else candidate = syncedDirSegment(entry, name, (segment) => path.join(syncedRoot, account, segment));
       result.set(id, result.has(id) ? { rejected: "synced manifest에 같은 이름이 둘 이상 있다 — 어느 쪽인지 판정할 수 없다" } : candidate);
     }
   }

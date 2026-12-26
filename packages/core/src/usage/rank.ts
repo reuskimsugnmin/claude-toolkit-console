@@ -1,4 +1,4 @@
-import type { Occupancy } from "../schema/occupancy.js";
+import type { Occupancy, OccupancyValue } from "../schema/occupancy.js";
 import type { UsageMetric } from "../schema/usage.js";
 
 /**
@@ -24,12 +24,29 @@ export interface RankUnusedExpensiveOptions {
   usage: readonly UsageMetric[];
   occupancy: readonly Occupancy[];
   limit: number;
+  /** 카탈로그 설정의 현재 `tokenizer_model` — 이 모델로 잰 값만 서로 비교할 수 있다. */
+  tokenizerModel: string;
 }
 
-/** measured 상태의 idle 값이 있는 자산만 순위에 넣는다 — unmeasured/approx_bytes는 별도로 노출한다. */
+/**
+ * idle 값을 순위·합계에 넣을 수 있는가 — **판정은 여기 한 곳이다**(순위·view-model·usage가 같이 쓴다).
+ * 토큰 수는 모델 상대적이다(Claude 4.7 이후 토크나이저는 같은 텍스트에 약 30% 더 많다 — `docs/harness-facts.md`).
+ * 점유 기록은 자산마다 따로 upsert되고 전수로 읽히므로, 설정을 바꾼 뒤 측정이 중간에 끊기거나 다른 머신이 옛 설정으로
+ * 재면 두 모델의 값이 한 목록에 섞인다. 다른 모델의 `measured`는 0도, 조용한 제외도 아닌 `tokenizer_mismatch`다.
+ */
+export type IdleRankability = "comparable" | "unmeasured" | "tokenizer_mismatch";
+
+export function idleRankability(idle: OccupancyValue, tokenizerModel: string): IdleRankability {
+  if (idle.state !== "measured") return "unmeasured";
+  return idle.tokenizer_model === tokenizerModel ? "comparable" : "tokenizer_mismatch";
+}
+
+/** 현재 모델로 잰 measured idle 값이 있는 자산만 순위에 넣는다 — 나머지는 사유별로 따로 노출한다. */
 export function rankUnusedExpensive(options: RankUnusedExpensiveOptions): {
   ranked: UnusedExpensiveRow[];
   excludedUnmeasuredAssetIds: string[];
+  /** 다른 `tokenizer_model`로 잰 값이라 비교할 수 없는 자산 — 재측정하면 순위에 들어온다. */
+  excludedTokenizerMismatchAssetIds: string[];
 } {
   const usageByAsset = new Map<string, UsageMetric>();
   for (const u of options.usage) {
@@ -53,12 +70,13 @@ export function rankUnusedExpensive(options: RankUnusedExpensiveOptions): {
 
   const ranked: UnusedExpensiveRow[] = [];
   const excludedUnmeasuredAssetIds: string[] = [];
+  const excludedTokenizerMismatchAssetIds: string[] = [];
 
   for (const occ of options.occupancy) {
-    if (occ.idle.state !== "measured") {
-      excludedUnmeasuredAssetIds.push(occ.asset_id);
-      continue;
-    }
+    const rankability = idleRankability(occ.idle, options.tokenizerModel);
+    if (rankability === "unmeasured") excludedUnmeasuredAssetIds.push(occ.asset_id);
+    if (rankability === "tokenizer_mismatch") excludedTokenizerMismatchAssetIds.push(occ.asset_id);
+    if (rankability !== "comparable" || occ.idle.state !== "measured") continue;
     const usage = usageByAsset.get(occ.asset_id);
     ranked.push({
       asset_id: occ.asset_id,
@@ -76,5 +94,5 @@ export function rankUnusedExpensive(options: RankUnusedExpensiveOptions): {
     return a.call_count - b.call_count;
   });
 
-  return { ranked: ranked.slice(0, options.limit), excludedUnmeasuredAssetIds };
+  return { ranked: ranked.slice(0, options.limit), excludedUnmeasuredAssetIds, excludedTokenizerMismatchAssetIds };
 }

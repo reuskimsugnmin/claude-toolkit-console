@@ -97,6 +97,10 @@ export const WebActionRequestSchema = z
   .superRefine((request, ctx) => {
     // 조건부 필수는 스키마가 판정한다 — 핸들러까지 내려가면 클라이언트 계약 위반이
     // 500(서버 결함)으로 보고된다(재심 L2).
+    if (request.action === "move" && request.from === "project" && request.from_project_index === undefined) {
+      // `resolveProjectPath`는 인덱스가 없으면 분류 없는 Error를 던진다 — 여기서 막지 않으면 500이 된다.
+      ctx.addIssue({ code: "custom", message: "from=project이면 from_project_index가 필요하다", path: ["from_project_index"] });
+    }
     if (request.action === "move" && request.to === "project") {
       if (request.to_project_index === undefined) {
         ctx.addIssue({ code: "custom", message: "to=project이면 to_project_index가 필요하다", path: ["to_project_index"] });

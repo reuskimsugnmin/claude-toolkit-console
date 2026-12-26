@@ -2,6 +2,9 @@
 paths:
   - "packages/**"
   - "scripts/**"
+  - ".claude/**"
+  - ".githooks/**"
+  - "package.json"
 ---
 
 # 안전 원칙 상세 — `CLAUDE.md` 「안전 원칙」 4~8의 세부화

@@ -59,6 +59,7 @@ jobs:
       # 로컬 훅(.githooks/commit-msg)은 --no-verify로 우회되므로 같은 판정을 PR 커밋 범위에 건다.
       # 한계: 러너에서는 이 머신의 홈 경로·호스트명 리터럴 패턴이 러너 값으로 바뀐다 — 정적 패턴
       # (홈 경로 형태)만 의미 있게 작동한다.
+      # always(): `verify`가 실패해도 돈다 — 앞 스텝의 실패가 이 검사를 건너뛰게 하면 위반이 실패 로그에 묻힌다.
       - name: Commit message hygiene (PR range)
-        if: github.event_name == 'pull_request'
+        if: always() && github.event_name == 'pull_request'
         run: node scripts/check-commit-msg.mjs --range "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"

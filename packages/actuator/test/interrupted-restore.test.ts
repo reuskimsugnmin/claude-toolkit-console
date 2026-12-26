@@ -8,7 +8,7 @@ import { findInterruptedRestores } from "../src/rollback.js";
  * 2-phase 복원은 대상을 삭제하지 않고 `.restore-evicted/<key>`로 퇴피시킨 뒤 교체한다.
  * 그 사이에 프로세스가 죽으면 대상 자리는 비어 있고 사용자 파일은 evicted에만 남는다 —
  * **복구 가능한데 소실로 보이는** 상태다. 아무도 알려주지 않으면 그 자체가 손실이 된다
- * (CLAUDE.md 안전 원칙 5: 없음과 실패를 구분한다).
+ * (CLAUDE.md 안전 원칙 7: 없음과 실패를 구분한다).
  */
 describe("actuator/findInterruptedRestores — 중단된 복원 탐지", () => {
   let tmp: string;

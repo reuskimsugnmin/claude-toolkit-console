@@ -31,7 +31,7 @@ export function managedPolicyCandidatePaths(platform: NodeJS.Platform = process.
 
 /**
  * 존재하는 managed 정책 파일을 전부 읽어 파싱한다. 파일이 없으면 건너뛰고(정상), 있는데
- * 파싱이 깨지면 그 사실을 원문 없이 반환에 남긴다(안전 원칙 5 — "없음"과 "읽기 실패"를
+ * 파싱이 깨지면 그 사실을 원문 없이 반환에 남긴다(안전 원칙 7 — "없음"과 "읽기 실패"를
  * 구분한다). 정책 **내용**은 이 함수의 반환값에 담기지만, 호출자(`core/guard/managed-policy.ts`
  * 판정기 이후)는 그 원문을 로그·run-log에 절대 옮기지 않는다 — 판정기가 반환하는 것은 키
  * 이름뿐이다.

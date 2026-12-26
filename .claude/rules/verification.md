@@ -3,6 +3,9 @@ paths:
   - "packages/**"
   - "scripts/**"
   - ".github/**"
+  - ".claude/**"
+  - ".githooks/**"
+  - "package.json"
 ---
 
 # 검증 원칙 상세 — `CLAUDE.md` 「검증은 무엇을 검증하는지 확인한다」의 세부화

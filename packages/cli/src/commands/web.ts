@@ -22,8 +22,8 @@ import { listAllAssets, listAllOccupancy, readCatalogIndex } from "@ctk/sync";
 import { startReadonlyServer, type AssetDocKind, type ListeningServer } from "@ctk/web";
 import { classifyAssetDocState } from "@ctk/gen";
 import { createActionHandlers, createSessionToken } from "./web-actions.js";
-import { readLocalConfig, readOrCreateMachineIdentity } from "../local-config.js";
-import { CatalogNotInitializedError } from "./scan.js";
+import { readOrCreateMachineIdentity } from "../local-config.js";
+import { readInitializedCatalog } from "../initialized-catalog.js";
 
 /**
  * cli/src/commands/web.ts — Step 6a. 지금은 `--export-view-model`만 구현한다.
@@ -165,9 +165,8 @@ export interface BuildViewModelOptions {
 
 export function buildViewModelFromCatalog(options: BuildViewModelOptions = {}): ConsoleViewModel {
   const home = options.home ?? resolveHomeContext();
-  const localConfig = readLocalConfig(home);
-  if (localConfig === null) throw new CatalogNotInitializedError();
-  const catalogPath = localConfig.catalog_path;
+  const { catalogPath, catalogConfig } = readInitializedCatalog(home);
+  const tokenizerModel = catalogConfig.tokenizer_model;
   const machine = readOrCreateMachineIdentity(home, "local-machine");
 
   const assets = listAllAssets(catalogPath);
@@ -196,6 +195,7 @@ export function buildViewModelFromCatalog(options: BuildViewModelOptions = {}): 
     lastScanAt: scannedAtIso,
     docPresence,
     unusedExpensiveLimit: options.unusedExpensive ?? 5,
+    tokenizerModel,
     now: options.now ?? new Date(),
   });
 }
@@ -375,9 +375,8 @@ export async function bindWithPortHandoff<T>(
  */
 export async function runWebServe(options: ServeOptions = {}): Promise<ServeResult> {
   const home = options.home ?? resolveHomeContext();
-  const localConfig = readLocalConfig(home);
-  if (localConfig === null) throw new CatalogNotInitializedError();
-  const catalogPath = localConfig.catalog_path;
+  // 시작 시점에 판정한다 — 서버가 뜬 뒤 조회마다 실패하면 처방을 볼 자리가 없다.
+  const { catalogPath } = readInitializedCatalog(home);
 
   const base = {
     getViewModel: () => buildViewModelFromCatalog({ ...options, home }),

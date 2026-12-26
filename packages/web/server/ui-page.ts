@@ -302,7 +302,7 @@ function renderUiHtml(nonce: string): string {
     </div>
     <div class="empty-state" id="ranked-empty" hidden></div>
     <h2 class="later">순위에 넣을 수 없는 자산</h2>
-    <p class="meta">점유가 측정되지 않아 비교할 수 없다. 추정치로 채우지 않는다.</p>
+    <p class="meta">점유가 측정되지 않았거나 다른 토크나이저 모델로 재서 비교할 수 없다. 추정치로 채우지 않는다.</p>
     <div class="table-scroll" id="unrankable-table">
       <table>
         <thead><tr><th>자산</th><th>상태</th><th>이유</th></tr></thead>
@@ -1348,11 +1348,6 @@ function renderDetailActions(asset) {
   if (row.childNodes.length > 0) host.appendChild(row);
 }
 
-const QUALITY_TEXT = {
-  no_measured_assets: "점유가 측정된 자산이 없다",
-  all_measured_are_zero: "점유가 측정된 자산이 전부 0토큰이다",
-};
-
 function renderUsage() {
   const u = VM.usage;
   const banner = $("usage-banner");
@@ -1360,10 +1355,8 @@ function renderUsage() {
   if (!u.ranking_quality.is_meaningful) {
     const div = document.createElement("div");
     div.className = "banner";
-    div.textContent = "이 순위는 아직 결론이 될 수 없다 — " +
-      (QUALITY_TEXT[u.ranking_quality.reason] || u.ranking_quality.reason) +
-      " (측정 " + u.ranking_quality.measured_count + "건 · 미측정 " + u.ranking_quality.unmeasured_count +
-      "건). ctk measure에 count_tokens 크레덴셜이 필요하다.";
+    // 사유·처방 문구는 뷰모델이 싣는다(core 단일 관문) — 여기에 사본을 두면 한쪽만 고쳐진다.
+    div.textContent = "이 순위는 아직 결론이 될 수 없다 — " + u.ranking_quality.why + ". " + u.ranking_quality.remedy;
     banner.appendChild(div);
   }
 
@@ -1383,11 +1376,12 @@ function renderUsage() {
   for (const x of u.unrankable) {
     const tr = document.createElement("tr");
     cell(tr, x.asset_id);
-    // 미측정을 0으로 쓰지 않는다.
-    cell(tr, x.occupancy_idle.state === "approx_bytes"
-      ? "근사(" + x.occupancy_idle.approx_bytes + " 바이트 — 토큰 아님)"
-      : "미측정", "muted");
-    cell(tr, x.occupancy_idle.reason || "—", "muted");
+    // 미측정을 0으로 쓰지 않는다. measured인데 여기 있으면 다른 토크나이저로 잰 값이다(비교 불가).
+    const idle = x.occupancy_idle;
+    cell(tr, idle.state === "approx_bytes"
+      ? "근사(" + idle.approx_bytes + " 바이트 — 토큰 아님)"
+      : idle.state === "measured" ? "비교 불가(다른 토크나이저)" : "미측정", "muted");
+    cell(tr, idle.state === "measured" ? idle.tokenizer_model + "로 잰 값 — 현재 " + u.tokenizer_model : (idle.reason || "—"), "muted");
     un.appendChild(tr);
   }
 

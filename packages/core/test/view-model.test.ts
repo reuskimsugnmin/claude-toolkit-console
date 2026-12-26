@@ -68,6 +68,7 @@ function baseInput(overrides: Partial<BuildViewModelInput> = {}): BuildViewModel
     lastScanAt: NOW.toISOString(),
     docPresence: new Map(),
     unusedExpensiveLimit: 5,
+    tokenizerModel: "m",
     now: NOW,
     projects: [],
     ...overrides,
@@ -306,25 +307,40 @@ describe("계층 — 설치 출처 3-arm 판별 유니온 (결정 4b, B1 Step 6)
 });
 
 describe("순위 자격 — 값이 전부 맞아도 결론이 거짓일 수 있다", () => {
+  /** 순위 자격의 입력은 occupancy 전체다 — 합성 자산 id로 값만 바꿔 만든다. */
+  const occ = (values: { tokens?: number[]; unmeasured?: number; otherModel?: number }) => [
+    ...(values.tokens ?? []).map((t, i) =>
+      occupancy(`m${i}`, { state: "measured", value_tokens: t, tokenizer_model: "m", measured_at: NOW.toISOString() }),
+    ),
+    ...Array.from({ length: values.unmeasured ?? 0 }, (_, i) =>
+      occupancy(`u${i}`, { state: "unmeasured", value_tokens: null, reason: "credential_missing" }),
+    ),
+    ...Array.from({ length: values.otherModel ?? 0 }, (_, i) =>
+      occupancy(`o${i}`, { state: "measured", value_tokens: 50, tokenizer_model: "legacy", measured_at: NOW.toISOString() }),
+    ),
+  ];
+
   it("measured가 하나도 없으면 순위는 의미 없다", () => {
-    expect(assessRankingQuality([], 177)).toEqual({
+    expect(assessRankingQuality(occ({ unmeasured: 177 }), "m")).toEqual({
       measured_count: 0,
       unmeasured_count: 177,
+      tokenizer_mismatch_count: 0,
       is_meaningful: false,
       reason: "no_measured_assets",
+      why: "점유가 측정된 자산이 없다 (측정 0건 · 미측정 177건 · 다른 토크나이저 0건)",
+      remedy: "ctk measure에 count_tokens 크레덴셜이 필요하다.",
     });
   });
 
   it("measured가 전부 0이면 '비싼 툴' 순위가 성립하지 않는다", () => {
-    const quality = assessRankingQuality([0, 0, 0, 0, 0, 0], 177);
+    const quality = assessRankingQuality(occ({ tokens: [0, 0, 0, 0, 0, 0], unmeasured: 177 }), "m");
     expect(quality.is_meaningful).toBe(false);
     expect(quality.reason).toBe("all_measured_are_zero");
     expect(quality.measured_count).toBe(6);
   });
 
   it("0이 아닌 값이 하나라도 있으면 순위는 의미를 갖는다", () => {
-    expect(assessRankingQuality([0, 0, 120], 10).reason).toBe("ok");
-    expect(assessRankingQuality([0, 0, 120], 10).is_meaningful).toBe(true);
+    expect(assessRankingQuality(occ({ tokens: [0, 0, 120], unmeasured: 10 }), "m")).toMatchObject({ reason: "ok", is_meaningful: true });
   });
 
   it("실측 상황을 뷰모델로 재현한다 — MCP·CLI만 measured(전부 0)이고 나머지는 미측정", () => {
@@ -350,9 +366,10 @@ describe("순위 자격 — 값이 전부 맞아도 결론이 거짓일 수 있�
     expect(vm.usage.ranked.length).toBeGreaterThan(0);
     expect(vm.usage.ranked.every((r) => r.idle_tokens === 0)).toBe(true);
     // 그러나 결론으로 제시할 자격은 없다.
-    expect(vm.usage.ranking_quality).toEqual({
+    expect(vm.usage.ranking_quality).toMatchObject({
       measured_count: 3,
       unmeasured_count: 2,
+      tokenizer_mismatch_count: 0,
       is_meaningful: false,
       reason: "all_measured_are_zero",
     });
@@ -378,5 +395,31 @@ describe("순위 자격 — 값이 전부 맞아도 결론이 거짓일 수 있�
     expect(vm.usage.ranked).toHaveLength(5);
     expect(vm.usage.ranking_quality.measured_count).toBe(6);
     expect(vm.usage.ranking_quality.is_meaningful).toBe(true);
+  });
+  it("다른 tokenizer_model로 잰 값이 섞이면 순위·자격 판정은 현재 모델 값만 보고, 나머지는 비교 불가로 건수를 드러낸다", () => {
+    const measured = (tokens: number, model: string) =>
+      ({ state: "measured", value_tokens: tokens, tokenizer_model: model, measured_at: NOW.toISOString() }) as const;
+    const vm = buildConsoleViewModel(
+      baseInput({
+        assets: ["old-a", "new-b", "u"].map((id) => asset({ id, kind: "skill", name: id })),
+        occupancy: [
+          occupancy("old-a", measured(9000, "legacy")),
+          occupancy("new-b", measured(300, "m")),
+          occupancy("u", { state: "unmeasured", value_tokens: null, reason: "credential_missing" }),
+        ],
+      }),
+    );
+    expect(vm.usage.ranked.map((r) => r.asset_id)).toEqual(["new-b"]);
+    expect(vm.usage.tokenizer_model).toBe("m");
+    expect(vm.usage.ranking_quality).toMatchObject({ measured_count: 1, unmeasured_count: 1, tokenizer_mismatch_count: 1, is_meaningful: true });
+    // 비교 불가 행은 0으로도, 조용한 제외로도 만들지 않는다 — 원래 값(모델 포함)을 그대로 싣는다.
+    expect(vm.usage.unrankable.find((x) => x.asset_id === "old-a")?.occupancy_idle).toEqual(measured(9000, "legacy"));
+  });
+
+  it("다른 모델 값만 있으면 '측정 없음'이 아니라 재측정 처방(only_other_tokenizer)이다", () => {
+    const quality = assessRankingQuality(occ({ otherModel: 4 }), "m");
+    expect(quality).toMatchObject({ reason: "only_other_tokenizer", is_meaningful: false, tokenizer_mismatch_count: 4 });
+    expect(quality.remedy).toContain("tokenizer_model");
+    expect(assessRankingQuality(occ({ unmeasured: 3 }), "m").remedy).toContain("크레덴셜");
   });
 });

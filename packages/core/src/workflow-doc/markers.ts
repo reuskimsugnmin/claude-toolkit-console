@@ -55,7 +55,7 @@ export function findGeneratedRegion(text: string): GeneratedRegion {
 }
 
 /**
- * 구간 밖(앞·뒤)을 잇는다 — 「쓰지 않는 것」 같은 **정책 절이 마커 밖에 있는가**를 검사할 때 쓴다.
+ * 구간 밖(앞·뒤)을 잇는다 — 「워크플로우 플러그인 — 제약 없음」 같은 **정책 절이 마커 밖에 있는가**를 검사할 때 쓴다.
  * "문서 어딘가에 있다"가 아니라 **밖에** 있어야 한다. 안에 있으면 다음 `--write`가 지운다.
  */
 export function outsideGeneratedRegion(text: string, region: GeneratedRegion): string | null {

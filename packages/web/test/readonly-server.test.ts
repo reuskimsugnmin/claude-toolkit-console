@@ -1,7 +1,7 @@
 import { request as httpRequest } from "node:http";
 import vm from "node:vm";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ConsoleViewModel } from "@ctk/core";
+import { assessRankingQuality, type ConsoleViewModel } from "@ctk/core";
 import { LOOPBACK_HOST, matchRoute, startReadonlyServer, type ListeningServer } from "../server/app.js";
 import { UI_HTML, buildUiPage } from "../server/ui-page.js";
 
@@ -50,8 +50,8 @@ const VIEW_MODEL: ConsoleViewModel = {
   usage: {
     ranked: [],
     unrankable: [],
-    total_assets_with_occupancy: 0,
-    ranking_quality: { measured_count: 0, unmeasured_count: 0, is_meaningful: false, reason: "no_measured_assets" },
+    total_assets_with_occupancy: 0, tokenizer_model: "synthetic",
+    ranking_quality: assessRankingQuality([], "synthetic"),
   },
 };
 

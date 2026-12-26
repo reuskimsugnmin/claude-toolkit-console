@@ -12,8 +12,8 @@ import {
 } from "@ctk/core";
 import { resolveHomeContext } from "@ctk/probe";
 import { listAllOccupancy } from "@ctk/sync";
-import { readLocalConfig, readOrCreateMachineIdentity } from "../local-config.js";
-import { CatalogNotInitializedError } from "./scan.js";
+import { readOrCreateMachineIdentity } from "../local-config.js";
+import { readInitializedCatalog } from "../initialized-catalog.js";
 
 /**
  * cli/src/commands/usage.ts — `ctk usage --unused-expensive N` (AC-4.6). `ctk measure`가 마지막으로
@@ -121,6 +121,8 @@ export interface UsageReportRow {
 export interface UsageReport {
   rows: UsageReportRow[];
   excludedUnmeasuredAssetIds: string[];
+  /** 다른 `tokenizer_model`로 잰 점유라 순위에서 뺀 자산(비교 불가 — 재측정 대상). */
+  excludedTokenizerMismatchAssetIds: string[];
   snapshotId: string;
   /**
    * 이 순위를 결론으로 제시할 수 있는가. **`ctk web --export-view-model`은 이 판정을 싣는데
@@ -135,31 +137,29 @@ export interface UsageReport {
 
 export function runUsage(options: { unusedExpensive: number }): UsageReport {
   const home = resolveHomeContext();
-  const localConfig = readLocalConfig(home);
-  if (localConfig === null) throw new CatalogNotInitializedError();
-  const catalogPath = localConfig.catalog_path;
+  // 판정할 수 없는 상태면 쓰기(machine id 생성)보다 먼저 끝낸다.
+  const { catalogPath, catalogConfig } = readInitializedCatalog(home);
   const machine = readOrCreateMachineIdentity(home, "local-machine");
 
   const latest = findLatestMeasureSnapshot(catalogPath, machine.machine_id);
   if (latest === null) throw new NoMeasurementError();
 
   const occupancy = listAllOccupancy(catalogPath);
-  const { ranked, excludedUnmeasuredAssetIds } = rankUnusedExpensive({
+  const { ranked, excludedUnmeasuredAssetIds, excludedTokenizerMismatchAssetIds } = rankUnusedExpensive({
     usage: latest.usageMetrics,
     occupancy,
     limit: options.unusedExpensive,
+    tokenizerModel: catalogConfig.tokenizer_model,
   });
 
   const transcriptFilesParsed = findLatestMeasureTranscriptFileCount(catalogPath, machine.machine_id);
-  const rankingQuality = assessRankingQuality(
-    ranked.map((r) => r.idle_tokens),
-    excludedUnmeasuredAssetIds.length,
-  );
+  // 자격은 상한으로 잘린 `ranked`가 아니라 occupancy 전체로 판정한다 — 웹 뷰모델과 같은 함수·같은 입력.
+  const rankingQuality = assessRankingQuality(occupancy, catalogConfig.tokenizer_model);
   const rows: UsageReportRow[] = ranked.map((r) => ({
     ...r,
     snapshot_id: latest.snapshotId,
     transcript_files_parsed: transcriptFilesParsed,
   }));
 
-  return { rows, excludedUnmeasuredAssetIds, snapshotId: latest.snapshotId, rankingQuality };
+  return { rows, excludedUnmeasuredAssetIds, excludedTokenizerMismatchAssetIds, snapshotId: latest.snapshotId, rankingQuality };
 }

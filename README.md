@@ -334,6 +334,11 @@ pnpm ctk measure [--transcripts <경로>] [--no-credentials-ok]
 - `--transcripts` — 트랜스크립트 디렉터리 직접 지정
 - `--no-credentials-ok` — count_tokens 크레덴셜(API 키 또는 `ant` 프로파일) 없이 실행. 점유는 `unmeasured`로 남습니다
 
+토큰 수를 잴 모델은 카탈로그의 `ctk.config.json` `tokenizer_model`이고, 새 카탈로그의 기본값은 `claude-sonnet-5-6`입니다.
+**기존 카탈로그는 `init` 때 고정한 값을 그대로 씁니다.** 옛 기본값 `claude-sonnet-4-5-20250929`는 API에서 은퇴해 측정이
+`api_error`로 실패하므로, 그 값을 현행 모델로 바꾼 뒤 `measure`를 다시 돌리세요. 새 토크나이저는 같은 텍스트에 약 30% 많은
+토큰을 냅니다. 다른 모델로 잰 옛 값은 순위에서 빠지고 "비교 불가"로 따로 표시됩니다.
+
 ### `gen` — 카탈로그 문서 생성
 
 ```sh
@@ -565,7 +570,8 @@ git 훅(`.githooks/`)은 `pnpm install`의 `prepare`가 `core.hooksPath`로 켭�
 `pre-commit`은 `main` 직접 커밋을, `commit-msg`는 홈 경로 등 개인 환경 데이터가 든 메시지를 거부합니다.
 로컬 전용이라 `git commit --no-verify`로 우회되므로, CI가 PR 커밋 메시지를 같은 판정으로 다시 검사합니다.
 신뢰 절충: 훅은 체크아웃한 브랜치의 것이 실행됩니다. 신뢰하지 않는 브랜치를 받아 볼 때는 설치와 커밋을 하지 않거나 `git -c core.hooksPath=/dev/null commit ...`으로 훅을 끄세요.
-실제 강제는 CI 검사가 합니다(`prepare`는 이미 다른 `core.hooksPath`가 있으면 덮어쓰지 않습니다).
+CI가 다시 검사하는 것은 PR 커밋 메시지뿐입니다. `main` 직접 커밋을 막는 것은 CI가 아니라 저장소의 브랜치 보호 설정의 몫입니다
+(`prepare`는 이미 다른 `core.hooksPath`가 있으면 덮어쓰지 않습니다).
 한계: 러너에서는 이 머신의 홈 경로·호스트명 리터럴이 러너 값으로 바뀌어 홈 경로 **형태** 패턴만 작동합니다.
 
 유료 릴리스 게이트는 별도이며 기본 실행에서 제외됩니다:

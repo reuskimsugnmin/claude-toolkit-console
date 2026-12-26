@@ -5,10 +5,17 @@ import { schemaVersion } from "./common.js";
  * `tokenizer_model`의 기본값(Step 3) — 사용자가 `ctk init`에서 달리 지정하지 않으면 이 값으로
  * 핀한다. §1.3 결정 5: "토큰 수는 모델 상대적이므로 모델이 다르면 같은 텍스트도 다른 값이 나온다
  * — 모델 값이 다르면 캐시 미스이고, 비교도 불가로 표시한다." 값 자체를 바꿔도 기존 토큰 캐시는
- * `(content_sha256, tokenizer_model)` 복합 키라 자동으로 무효화된다(재측정만 될 뿐 잘못된 값이
- * 섞이지 않는다).
+ * `(content_sha256, tokenizer_model)` 복합 키라 자동으로 무효화된다.
+ *
+ * ⚠️ **기본값은 새 설정(`init`)과 필드가 없는 설정에만 닿는다** — 이미 핀한 `ctk.config.json`은 그대로다.
+ * 그리고 점유 기록은 자산마다 따로 쌓이므로 모델이 다른 값이 한 카탈로그에 섞일 수 있다 — 순위·합계는
+ * `idleRankability`(core/usage/rank.ts)가 현재 모델 값만 받는다.
+ *
+ * 2026-12-25 변경: 옛 기본값 `claude-sonnet-4-5-20250929`는 Claude API에서 은퇴했다(2026-11-30, 요청이 오류로
+ * 돌아온다 — 공식 문서 model-deprecations · 권장 대체 `claude-sonnet-5-6`). 4.6 세대부터 날짜 없는 id도 고정
+ * 스냅샷이라 별칭 해석으로 얻는 것이 없다. 새 토크나이저는 같은 텍스트에 약 30% 더 많은 토큰을 낸다(문서 token-counting).
  */
-export const DEFAULT_TOKENIZER_MODEL = "claude-sonnet-4-5-20250929" as const;
+export const DEFAULT_TOKENIZER_MODEL = "claude-sonnet-5-6" as const;
 
 /** AC-4.8 — ctk idle 합계 vs `plugin details` Always-on 값의 괴리 판정 임계(퍼센트). */
 export const DEFAULT_OCCUPANCY_DIVERGENCE_THRESHOLD_PCT = 20;

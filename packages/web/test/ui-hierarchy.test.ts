@@ -102,7 +102,7 @@ function buildFixtureViewModel(opts: { dropParentRow?: boolean; shuffle?: boolea
         usage: [],
         lastScanAt: null,
         docPresence: new Map(),
-        unusedExpensiveLimit: 5,
+        unusedExpensiveLimit: 5, tokenizerModel: "synthetic",
         now: new Date("2026-08-22T00:00:00.000Z"),
       }),
     ),
@@ -337,7 +337,7 @@ function buildCellFixtureViewModel() {
         usage: [],
         lastScanAt: null,
         docPresence: new Map(),
-        unusedExpensiveLimit: 5,
+        unusedExpensiveLimit: 5, tokenizerModel: "synthetic",
         now: new Date("2026-08-22T00:00:00.000Z"),
       }),
     ),
@@ -514,7 +514,7 @@ describe("B3 Step 3b — 계층 편의 (자식 수 · 전체 펼치기 · 토글
           usage: [],
           lastScanAt: null,
           docPresence: new Map(),
-          unusedExpensiveLimit: 5,
+          unusedExpensiveLimit: 5, tokenizerModel: "synthetic",
           now: new Date("2026-08-22T00:00:00.000Z"),
         }),
       ),
@@ -537,7 +537,7 @@ describe("B3 Step 3b — 계층 편의 (자식 수 · 전체 펼치기 · 토글
  */
 describe("B3 Step 6b — 빈 상태 (D-6)", () => {
   /** 점유가 측정되지 않은 자산을 담은 뷰모델 — `unrankable` 행을 만든다. */
-  function vmWithOccupancy(measured: boolean) {
+  function vmWithOccupancy(measured: boolean, currentTokenizerModel = "synthetic") {
     const asset = parseAsset({
       schema_version: 1,
       _scope: "machine_independent",
@@ -572,7 +572,7 @@ describe("B3 Step 6b — 빈 상태 (D-6)", () => {
           usage: [],
           lastScanAt: null,
           docPresence: new Map(),
-          unusedExpensiveLimit: 5,
+          unusedExpensiveLimit: 5, tokenizerModel: currentTokenizerModel,
           now: new Date("2026-08-22T00:00:00.000Z"),
         }),
       ),
@@ -609,6 +609,18 @@ describe("B3 Step 6b — 빈 상태 (D-6)", () => {
     expect(byId.get("unrankable-empty")!.hidden, "미측정 자산이 있는데 '해당 없음'이 떴다").toBe(true);
     expect(byId.get("unrankable-table")!.hidden).toBe(false);
     expect(byId.get("unrankable-body")!.textContent, "미측정을 0으로 쓰지 않는다").toContain("미측정");
+  });
+
+  it("다른 토크나이저로 잰 값은 '미측정'이 아니라 비교 불가로 쓰고, 배너는 재측정 처방을 준다", async () => {
+    const { byId } = await bootWithViewModel(vmWithOccupancy(true, "synthetic-current"));
+    expect(byId.get("unrankable-table")!.hidden).toBe(false);
+    const row = byId.get("unrankable-body")!.textContent;
+    expect(row).toContain("비교 불가(다른 토크나이저)");
+    expect(row).toContain("synthetic로 잰 값 — 현재 synthetic-current");
+    expect(row).not.toContain("미측정");
+    const banner = byId.get("usage-banner")!.textContent;
+    expect(banner).toContain("다른 토크나이저 1건");
+    expect(banner).toContain("tokenizer_model로 ctk measure를 다시 돌리면");
   });
 });
 

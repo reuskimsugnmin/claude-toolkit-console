@@ -70,7 +70,7 @@ const VIEW_MODEL = JSON.parse(
       usage: [],
       lastScanAt: null,
       docPresence: new Map(),
-      unusedExpensiveLimit: 5,
+      unusedExpensiveLimit: 5, tokenizerModel: "synthetic",
       now: new Date("2026-08-22T00:00:00.000Z"),
     }),
   ),

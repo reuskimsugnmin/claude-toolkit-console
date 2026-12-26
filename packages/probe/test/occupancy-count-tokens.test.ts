@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { countTokensMeasured, notApplicableOccupancyValue, classifyMeasurementFailure } from "../src/occupancy/count-tokens.js";
 import { createMapTokenCacheStore } from "../src/cache/cache-store.js";
@@ -144,6 +145,16 @@ describe("classifyMeasurementFailure — measurement_failed 원인 분류 (안�
   it("분류할 수 없으면 그럴듯한 값을 지어내지 않고 unclassified로 남긴다(안전 원칙 7)", () => {
     expect(classifyMeasurementFailure(new Error("뭔가 잘못됐다"))).toBe("unclassified");
     expect(classifyMeasurementFailure("문자열 throw")).toBe("unclassified");
+  });
+
+  // 은퇴한·틀린 모델 id(`tokenizer_model`)는 API 오류 응답으로 온다. 상태 코드는 미측정(2026-12-25 — 크레덴셜 만료로
+  // 호출이 나가지 못했다)이라 두 후보를 모두 고정한다 — 어느 쪽이든 api_error이고, 그 안내가 tokenizer_model 처방에 닿아야 한다.
+  it.each([
+    [404, "not_found_error"],
+    [400, "invalid_request_error"],
+  ])("모델 id 거부 응답(%i %s)은 api_error로 분류한다", (status, type) => {
+    const err = Anthropic.APIError.generate(status, { type: "error", error: { type, message: "model: synthetic-retired" } }, "synthetic", new Headers());
+    expect(classifyMeasurementFailure(err)).toBe("api_error");
   });
 
   it("cause가 순환 참조여도 멈춘다", () => {

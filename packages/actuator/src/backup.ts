@@ -56,7 +56,7 @@ function sha256File(absPath: string): string {
 
 /**
  * 파일 하나를 백업한다. 존재하지 않으면(신규 생성 예정 대상 등) `existed:false`로만 기록한다 —
- * "없음"과 "백업 실패"를 구분한다(CLAUDE.md 안전 원칙 5).
+ * "없음"과 "백업 실패"를 구분한다(CLAUDE.md 안전 원칙 7).
  */
 export function backupFile(backupRoot: string, key: string, sourceAbs: string): BackupFileEntry {
   if (!existsSync(sourceAbs)) {
@@ -199,7 +199,7 @@ export function pruneBackupRuns(backupsRoot: string, keep = 10): { removed: stri
       .map((d) => d.name)
       .sort(); // run_id는 ISO8601 접두라 사전순 = 시간순
   } catch {
-    // 못 읽으면 "정리할 것이 없다"가 아니라 판정 불가다(안전 원칙 5).
+    // 못 읽으면 "정리할 것이 없다"가 아니라 판정 불가다(안전 원칙 7).
     throw new Error(`백업 루트를 읽을 수 없어 보존 정책을 적용할 수 없다: ${describePath(backupsRoot)}`);
   }
 
