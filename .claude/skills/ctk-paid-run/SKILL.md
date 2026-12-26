@@ -48,5 +48,5 @@ description: claude-toolkit-console에서 과금이 발생하는 실행(ctk gen,
 
 ## 6. 기록한다
 
-- 실측 결과는 관측 방법과 파급을 함께 `docs/harness-facts.md`에 적는다. 개인 사용량·비용 수치, 설치된 툴 이름은 public
+- 실측 결과는 관측 방법과 파급을 함께 `docs/facts/` 주제 파일에 적고 색인 `docs/harness-facts.md`에 절 제목을 올린다. 개인 사용량·비용 수치, 설치된 툴 이름은 public
   저장소에 넣지 않는다.
