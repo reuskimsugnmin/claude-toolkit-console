@@ -1,10 +1,12 @@
-# omc 워크플로우 자산 — 단계별 스폰 대상
+# 워크플로우 자산 — 상황별 참고 표
 
-`CLAUDE.md`의 "작업 워크플로우" 절이 참조하는 상세 표다. 이 프로젝트는 omc(oh-my-claudecode)
-플러그인만 쓴다 — 플러그인 성능을 검증하려는 의도적 제약이므로 다른 워크플로우 플러그인과
-병행하지 않는다.
+작업 단계별로 쓸 만한 자산을 모은 **참고 표**다. 의무가 아니다 — 워크플로우는 사용자 전역 규칙을 따르고,
+이 표의 자산 대신 다른 도구를 써도 된다. 표의 omc(oh-my-claudecode) 자산은 이 프로젝트가 2026-12-25까지
+omc 전용 워크플로우를 쓰던 때 정리한 목록이다.
 
-**작업을 시작하기 전에 해당 단계의 자산을 먼저 스폰한다. 단계를 건너뛰고 바로 손대지 않는다.**
+**의무 검토자는 프로젝트 에이전트 `ctk-security-reviewer`이고 표는 참고용이다.** 사용자 환경을 바꾸는 코드
+(actuator 쓰기·봉인·guard·웹 액션 등)를 바꾸면 표의 「보안 검토」 행과 상관없이 `ctk-security-reviewer`의
+검토를 받는다(`CLAUDE.md` 안전 원칙 4). 표의 「커밋」 행도 참고일 뿐 커밋 수단을 정하지 않는다.
 
 <!-- ctk:generated:workflow-assets:start -->
 <!-- 이 구간의 마지막 열은 `ctk workflow-doc`이 카탈로그에서 채운다(B4-c). 1·2열은 손으로
@@ -21,7 +23,7 @@
 | 디버깅 | `Skill(oh-my-claudecode:debug)` · `Agent(oh-my-claudecode:debugger)` · `Agent(oh-my-claudecode:tracer)` | Diagnose the current OMC session or repo state using logs, traces, state, and focused reproduction · Root-cause analysis, regression isolation, stack trace analysis, build/compilation error resolution · Evidence-driven causal tracing with competing hypotheses, evidence for/against, uncertainty tracking, and next-probe recommendations |
 | 코드 리뷰 | `Agent(oh-my-claudecode:code-reviewer)` | Expert code review specialist with severity-rated feedback, logic defect detection, SOLID principle checks, style, performance, and quality strategy |
 | 단순화 | `Agent(oh-my-claudecode:code-simplifier)` | Simplifies and refines code for clarity, consistency, and maintainability while preserving all functionality. Focuses on recently modified code unless instructed otherwise. |
-| 보안 검토 | `Agent(oh-my-claudecode:security-reviewer)` — `actuator` 변경 시 **필수** | Security vulnerability detection specialist (OWASP Top 10, secrets, unsafe patterns) |
+| 보안 검토 | `Agent(oh-my-claudecode:security-reviewer)` | Security vulnerability detection specialist (OWASP Top 10, secrets, unsafe patterns) |
 | 완료 검증 | `Skill(oh-my-claudecode:verify)` 또는 `Agent(oh-my-claudecode:verifier)` | Verify that a change really works before you claim completion · Verification strategy, evidence-based completion checks, test adequacy |
 | 커밋 | `Agent(oh-my-claudecode:git-master)` | Git expert for atomic commits, rebasing, and history management with style detection |
 | 문서 작성 | `Agent(oh-my-claudecode:writer)` | Technical documentation writer for README, API docs, and comments (Haiku) |
@@ -31,19 +33,14 @@
 
 ## 세션 간 컨텍스트
 
-omc MCP로 유지한다 — `project_memory_*` · `notepad_*` · `wiki_*` · `session_search`
-(`mcp__plugin_oh-my-claudecode_t__*`). 결정과 진행 상황을 여기에 남긴다.
+결정과 진척은 `ROADMAP.md`(정본)와 그 아래 상세 계획서에 남긴다. 세션을 넘어 이어 갈 작업 메모는 Claude Code
+자동 메모리에 남긴다. 실측 사실은 `docs/harness-facts.md`에 적는다.
 
-## 쓰지 않는 것 — 워크플로우 플러그인
+## 워크플로우 플러그인 — 제약 없음
 
-`superpowers` 전체(brainstorming · writing-plans · executing-plans · test-driven-development ·
-systematic-debugging · verification-before-completion · subagent-driven-development 등) ·
-`feature-dev` · `pr-review-toolkit` · `code-review` · 비omc `code-simplifier` · `ccpm` ·
-`ralph-loop`(비omc) · `codex` · `plugin-dev` 워크플로우 · 기타 프로세스 스킬.
-
-**경계:** 금지 대상은 **워크플로우/프로세스** 플러그인이다. 도메인 도구는 계속 쓴다 —
-`context7`(라이브러리 문서) · `vercel`·`supabase`(플랫폼) · `playwright`·`chrome-devtools`(브라우저 검증) ·
-`github`(저장소 작업) · `document-skills`(문서 변환) · `claude-md-management`(PR 전 회고).
+워크플로우·프로세스 플러그인의 금지 목록은 없다. 2026-12-25까지는 omc 성능 검증을 위해 다른 워크플로우 플러그인과의
+병행을 금지했으나 그 제약을 끝냈다. 어떤 플러그인을 쓰든 보안 검토 의무(`ctk-security-reviewer`)와
+`CLAUDE.md`의 안전 원칙·검증 원칙은 그대로 적용된다.
 
 ## 서브에이전트 운용 실측
 

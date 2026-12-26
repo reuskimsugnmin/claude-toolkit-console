@@ -30,7 +30,7 @@ const DOC = readFileSync(DOC_PATH, "utf8");
 /** 마커 밖에 살아남아야 하는 절 — 카탈로그에서 나올 수 없는 **정책**이다. */
 const HAND_MAINTAINED_SECTIONS = [
   "## 세션 간 컨텍스트",
-  "## 쓰지 않는 것 — 워크플로우 플러그인",
+  "## 워크플로우 플러그인 — 제약 없음",
   "## 서브에이전트 운용 실측",
 ] as const;
 
@@ -85,7 +85,7 @@ describe("양성 대조군 — 오염된 합성 문서에서 각 단언이 실�
     "| 구현 | `Agent(example:executor)` |",
     GENERATED_REGION_END,
     "",
-    "## 쓰지 않는 것 — 워크플로우 플러그인",
+    "## 워크플로우 플러그인 — 제약 없음",
     "",
     "예시 정책 절.",
   ].join("\n");
@@ -118,13 +118,13 @@ describe("양성 대조군 — 오염된 합성 문서에서 각 단언이 실�
   it("정책 절이 마커 **안**에 있으면 실패한다 — 문서 어딘가에 있는 것으로는 부족하다", () => {
     const moved = [
       GENERATED_REGION_START,
-      "## 쓰지 않는 것 — 워크플로우 플러그인",
+      "## 워크플로우 플러그인 — 제약 없음",
       "| 단계 | 스폰할 것 |",
       GENERATED_REGION_END,
     ].join("\n");
     const outside = outsideGeneratedRegion(moved, findGeneratedRegion(moved));
-    expect(moved).toContain("## 쓰지 않는 것 — 워크플로우 플러그인"); // 문서에는 있다
-    expect(outside).not.toContain("## 쓰지 않는 것 — 워크플로우 플러그인"); // 그러나 밖에는 없다
+    expect(moved).toContain("## 워크플로우 플러그인 — 제약 없음"); // 문서에는 있다
+    expect(outside).not.toContain("## 워크플로우 플러그인 — 제약 없음"); // 그러나 밖에는 없다
   });
 
   it("생성 구간에 개인 환경 데이터가 들어가면 위생 단언이 실패한다", () => {
