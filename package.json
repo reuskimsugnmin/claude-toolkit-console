@@ -6,6 +6,7 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "prepare": "node scripts/setup-hooks.mjs",
     "build": "tsc -b tsconfig.json",
     "typecheck": "tsc -b tsconfig.json",
     "ctk": "pnpm build && node packages/cli/dist/bin/ctk.js",
@@ -13,14 +14,15 @@
     "test": "vitest run",
     "hygiene:check": "node scripts/hygiene-check.mjs",
     "deps:check": "pnpm ls -r --prod --json | node scripts/assert-zero-runtime-deps.mjs",
-    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm hygiene:check && pnpm deps:check && pnpm gate:managed-policy && pnpm gate:asset-kind",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm hygiene:check && pnpm deps:check && pnpm gate:managed-policy && pnpm gate:asset-kind && pnpm gate:claude-md-lines",
     "gate:managed-policy": "node packages/cli/dist/bin/ctk.js doctor --managed-policy",
     "gate:asset-kind": "node scripts/gate-asset-kind-exhaustive.mjs",
+    "gate:claude-md-lines": "node scripts/gate-claude-md-lines.mjs",
     "release:ac39": "CTK_RELEASE_GATE=1 vitest run --reporter=verbose packages/gen/test/ac-3-9-llm-release-gate.test.ts",
     "release:seal": "node packages/cli/dist/bin/ctk.js verify seal --max-budget-usd 0.50 --timeout-sec 180"
   },
   "devDependencies": {
-    "@types/node": "20.19.43",
+    "@types/node": "22.20.8",
     "@typescript-eslint/utils": "8.67.0",
     "eslint": "10.8.1",
     "typescript": "5.9.3",

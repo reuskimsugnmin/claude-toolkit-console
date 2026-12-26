@@ -6,8 +6,8 @@ import { pluginNameFromId } from "../usage/subagent-resolve.js";
  *
  * ⚠️ **2튜플 `(kind, name)`은 이 머신에서 유일하지 않다.** 실측 2026-08-31 — 표의 21자산 중
  * **5건**이 2튜플로는 후보가 둘 이상이다(`code-reviewer` 4 · `code-simplifier` 4 · `architect` 2 ·
- * `planner` 2 · `security-reviewer` 2). 충돌 상대는 `docs/workflow-assets.md`가 「쓰지 않는 것」으로
- * **스스로 적어 둔** `pr-review-toolkit`·`feature-dev` 등이다. 문서 표기가
+ * `planner` 2 · `security-reviewer` 2). 충돌 상대는 `docs/workflow-assets.md`의 「워크플로우 플러그인 — 제약 없음」 절 이전에
+ * **금지 목록으로 적어 두던** `pr-review-toolkit`·`feature-dev` 등이다. 문서 표기가
  * `Agent(oh-my-claudecode:code-reviewer)`처럼 **플러그인을 이미 담고 있으므로** 키를 3튜플로 올린다.
  *
  * ⚠️ **예외 맵으로는 못 막는다** — 예외 맵의 치역이 바로 그 모호한 축이다. 해소는 3튜플이 한다.

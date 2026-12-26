@@ -1,0 +1,5 @@
+#!/bin/sh
+# 커밋 메시지에 개인 환경 데이터가 있으면 거부한다. 판정은 scripts/check-commit-msg.mjs →
+# hygiene-check.mjs의 패턴을 그대로 쓴다. 로컬 전용이며 `--no-verify`로 우회된다(CI가 같은 검사를 한다).
+root=$(git rev-parse --show-toplevel) || exit 1
+exec node "$root/scripts/check-commit-msg.mjs" "$1"

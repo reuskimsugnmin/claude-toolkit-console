@@ -2,6 +2,9 @@
 #
 # 락파일 없이 도는 CI 경로가 있으면 안 되므로(B2), 이 워크플로가 이 저장소의 유일한 CI 경로이고
 # 유일한 install 단계는 항상 --frozen-lockfile을 쓴다.
+#
+# 검증은 `pnpm verify` 한 스텝이다 — 게이트를 새로 만들면 `verify` 체인에만 등록하면 CI에서도 돈다.
+# 단 CI 로그에 그 게이트의 출력이 찍히는지는 눈으로 확인한다(등재 ≠ 도달).
 name: CI
 
 on:
@@ -13,8 +16,11 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
+      # fetch-depth 0: PR 커밋 메시지 검사가 base..head 범위를 얻으려면 이력이 필요하다.
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -36,41 +42,23 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
-        run: pnpm typecheck
-
-      # 계층 경계 lint — 동적 import()·I/O 모듈 재노출 우회 회귀 테스트(A1/A2) 포함.
-      - name: Lint
-        run: pnpm lint
-
-      - name: Test
-        run: pnpm test
-
-      - name: Runtime dependency allowlist
-        run: pnpm deps:check
-
-      - name: Public repo hygiene check
-        run: pnpm hygiene:check
+      # `verify`의 첫 단계(`tsc -b`)가 `dist`를 만들고, 뒤의 `gate:managed-policy`가 그 `dist`를
+      # 실행한다 — 이 순서에 기댄다. 단계를 따로 떼어 돌리면 `dist` 없이 실패한다.
+      # 포함: typecheck · lint(계층 경계) · test · 위생 · 의존성 allowlist · 런타임 의존성 0 ·
+      # managed 정책 배선(R15) · AssetKind 소진성(B1) · CLAUDE.md 줄 상한.
+      # R15 주의: 러너에는 managed 정책이 없으므로 통과는 "러너가 깨끗하다"일 뿐이고 값어치는 배선 회귀 방지다.
+      - name: Verify
+        run: pnpm verify
 
       # B1 — 공급망 게이트. High/Critical 0건이어야 통과한다(그 아래 등급은 게이트 대상이 아니다).
+      # `verify`에 없으므로 별도 스텝이고, `verify`가 실패해도 결과를 보려고 always()를 단다.
       - name: Supply-chain audit (prod deps, High/Critical only)
+        if: always()
         run: pnpm audit --prod --audit-level=high
 
-      # B3 — "런타임 의존성 0개 유지" 방향을 검증 가능한 형태로 고정한다.
-      - name: Assert zero runtime dependencies
-        run: pnpm ls -r --prod --json | node scripts/assert-zero-runtime-deps.mjs
-
-      # R15 — managed 정책 탐지가 **조회 경로에 배선돼 있는지**를 지킨다. 러너에는 managed
-      # 정책이 없으므로 여기서의 통과는 "이 러너가 깨끗하다"일 뿐 개발자 머신에 대한 판정이
-      # 아니다 — 이 스텝의 값어치는 배선 회귀를 막는 것이다(탐지기는 있는데 doctor에 안 붙어
-      # 있던 것이 이번에 발견됐다). 실제 강제는 gen의 자체 게이트가 한다.
-      - name: Managed policy detection wiring (R15)
-        run: pnpm gate:managed-policy
-
-      # B1 Step 2 — `AssetKind`를 소비하는 지점이 새 값에 컴파일 에러를 내는지 지킨다.
-      # ⚠️ 이 워크플로는 `pnpm verify`를 부르지 않고 스텝을 개별 나열한다. 그래서 `verify`
-      # 체인에 등록하는 것만으로는 CI에서 **한 번도 돌지 않는다**(등재 ≠ 도달). 로컬에서도
-      # `&&` 체인이라 앞 단계의 상시 실패가 뒤를 막는다 — 게이트를 새로 만들면 `verify`와
-      # **이 파일 양쪽에** 넣고, CI 로그에 그 출력이 실제로 찍히는지 눈으로 확인한다.
-      - name: AssetKind exhaustiveness gate (B1)
-        run: pnpm gate:asset-kind
+      # 로컬 훅(.githooks/commit-msg)은 --no-verify로 우회되므로 같은 판정을 PR 커밋 범위에 건다.
+      # 한계: 러너에서는 이 머신의 홈 경로·호스트명 리터럴 패턴이 러너 값으로 바뀐다 — 정적 패턴
+      # (홈 경로 형태)만 의미 있게 작동한다.
+      - name: Commit message hygiene (PR range)
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-commit-msg.mjs --range "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
