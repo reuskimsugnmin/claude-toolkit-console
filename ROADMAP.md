@@ -13,7 +13,7 @@
 |---|---|
 | **현재 버전** | v1 완료 · B1·B3·B4·R7·R13 완료 — 날짜와 경위는 이력 |
 | **머지된 PR** | 67건 — `gh pr list --state merged --limit 500 --json number -q length` |
-| **작업 단위** | 완료 130 (이력에서 셈, 고정) · 미착수 9 (이 파일에서 셈) — 집계식은 아래 |
+| **작업 단위** | 완료 130 (이력에서 셈, 고정) · 미착수 17 (이 파일에서 셈) — 집계식은 아래 |
 | **테스트** | 2057 passed + 5 skipped(유료 게이트) · 테스트 파일 174개 — `pnpm verify` 로그의 vitest 요약 줄 (2026-12-26) |
 | **알려진 로컬 실패** | 이번 `pnpm verify`(2026-12-26, EXIT=0)에서 재현된 것 없음. 이전 기록의 `move-rollback.test.ts`(살아 있는 세션이 `.claude.json`을 갱신해 걸린다 — 이력 18행)는 이번에 재현되지 않아 **미확인** |
 | **표준 검증** | `pnpm verify` — 게이트 8개(`typecheck`·`lint`·`test`·`hygiene:check`·`deps:check`·`gate:managed-policy`·`gate:asset-kind`·`gate:claude-md-lines`). `&&` 체인이라 앞 실패가 뒤 게이트를 막는다 |
@@ -51,6 +51,28 @@
 - [ ] gen 봉인 감사의 `.claude.json` 축 측정 — 지금은 `unmeasured`로 드러낼 뿐이다. 실제 파일의 봉인 churn 실측과 봉인 재심(`ctk-security-reviewer`)이 필요하다
 - [ ] `move`가 FIFO 신호를 보지 않는다(보안 재심 L-a) — 일반 사본과 같은 id의 FIFO가 있으면 `gen`은 막고 `move`는 일반 사본을 옮긴다.
   여는 것이 없어 위험은 없고, 맞추려면 actuator 변경이라 별도 심사다(이력 792행)
+
+### 2026-12 후속 후보
+
+- [ ] **builtin 플러그인(`@builtin`) 후속** — 실측 `docs/harness-facts.md` 「설정·상태 파일」(CLI 2.1.353 항목)
+  - builtin을 자산으로 포함할지(지금은 자산으로 수집하지 않고 건수만 센다)
+  - 내장 플러그인이 띄우는, 목록 밖 MCP의 상시 비용
+  - run-log `counts`에 builtin 개수가 없다
+  - synced 자산의 `source_ref`(머신 독립 필드)가 CLI 버전·세대마다 흔들린다 — 같은 절의 「후속 후보」와 같은 항목이다
+- [ ] **stat·realpath 실패를 "없음"으로 뭉갠다**(안전 원칙 7) — `packages/probe/src/sources/install-path.ts` 101·115행,
+  `packages/probe/src/sources/plugins.ts` 55행. EACCES·ELOOP가 부재와 같은 분기로 간다
+- [ ] **웹·CLI 오류 분류**
+  - `packages/web/server/ui-page.ts` `FAILURE_TEXT.bad_request` 문구가 넓어진 400 분류와 맞지 않는다
+  - `RestoreTargetSymlinkError`는 `move`에서 "이동은 적용됐고 롤백 미실행"인데 400으로 분류된다 — 전용 코드 후보
+  - `SkillDirMoveError`(목적지 이름 충돌)가 500으로 나가 처방이 숨겨진다
+- [ ] **카탈로그 설정 확인 순서** — `scan`·`move`·`rollback`·`mcp-toggle`·`doctor`가 카탈로그 설정 확인 전에 machine id·락을 쓴다.
+  확인 로직의 사본이 `gen.ts`·`verify-seal.ts`·`doctor.ts`에 있다(단일 관문으로 모을 후보 — 안전 원칙 5)
+- [ ] **웹 "전역(user)으로 되돌리기" 버튼** — `{to:"user"}`만 보내 항상 NoOp일 가능성. **미확인**(코드 판독만, 실행하지 않았다)
+- [ ] **고부하에서 5초 시간 초과로 흔들리는 테스트** — `packages/core/test/layer-lint.test.ts` 등
+- [ ] **`pnpm release:seal`에 `--installed-plugin-command`가 없다** — 그대로는 실패한다.
+  실측 `docs/harness-facts.md` 「`claude` CLI가 올라가면 봉인이 스스로 멈춘다」
+- [ ] **새 토크나이저 기본값 미측정** — `claude-sonnet-5-6`의 실제 API 동작과, 옛 토크나이저로 정한 AC-3.1 60토큰 예산은
+  새 기준으로 재지 않았다. 실측 `docs/harness-facts.md` 「`tokenizer_model` 기본값 변경」
 
 ### 관측 대기 — 재발하면 원인부터 잰다
 
