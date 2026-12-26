@@ -583,10 +583,12 @@ pnpm release:seal    # 봉인이 실제로 동작하는지 실세션 검증
 
 | 문서 | 내용 |
 |---|---|
-| [`ROADMAP.md`](ROADMAP.md) | **작업 이력과 남은 일** — 에픽·작업 단위·완료 여부 |
+| [`ROADMAP.md`](ROADMAP.md) | **남은 작업과 현재 진척** |
+| `docs/history/` | 완료된 작업 단위의 이력 — `ROADMAP.md`에서 옮긴 당시 기록 |
 | `CLAUDE.md` | 판단 기준(안전 원칙·검증 규칙) |
-| `docs/harness-facts.md` | 하네스 실측 사실 — 관측 방법과 파급 |
-| `.omc/plans/` | v1 상세 계획서 |
+| `docs/harness-facts.md` | 하네스 실측 사실의 **색인** — 절 제목 → 주제 파일 |
+| `docs/facts/` | 하네스 실측 사실 본문 — 관측 방법과 파급(주제별 파일) |
+| 상세 계획서 | 운영 저장소(private)에 있다 — 이 저장소를 클론해서는 따라오지 않는다 |
 
 ---
 
