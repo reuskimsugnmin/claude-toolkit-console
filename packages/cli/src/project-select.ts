@@ -47,7 +47,7 @@ function defaultKey(cwd: string): string {
 
 /**
  * 고른 키가 하네스가 실제로 쓰는 키 모양인가. 두 규칙 모두 실측 전에는 **추측하지 않고 거부**한다
- * (docs/harness-facts.md 「R7 열린 항목」):
+ * (docs/harness-facts.md 「프로젝트 키 — 틀리면 조용한 no-op」 — R7 절의 하위 절):
  * - 키는 자기 realpath여야 한다. `.native`를 쓴다 — JS `realpathSync`는 대소문자를 정규화하지 않아(APFS 실측) 대소문자 규칙이 영영 안 걸린다.
  *   (심볼릭 링크·`/tmp` vs `/private/tmp`·대소문자만 다른 경우는 하네스 키와 달라질 수 있다).
  * - 키에서 위로 가장 가까운 `.git`은 키 자신이거나 없어야 한다 — `$HOME/.git`(dotfiles) 아래의 비-저장소 프로젝트처럼
