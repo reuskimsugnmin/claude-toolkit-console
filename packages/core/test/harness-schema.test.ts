@@ -1,14 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { parsePluginList, PluginListEntrySchema, parseTranscriptRow } from "../src/index.js";
+import {
+  BuiltinPluginListEntrySchema,
+  isBuiltinPluginListEntry,
+  parsePluginList,
+  partitionPluginListItems,
+  PluginListEntrySchema,
+  PluginListSchema,
+  parseTranscriptRow,
+  type PluginListEntry,
+} from "../src/index.js";
 import { readFixtureJson, readFixtureJsonl } from "./support/fixtures.js";
 
 describe("plugin-list.schema — 착수 조건 C1 (AC-0.3 정정 스키마)", () => {
-  it("합성 픽스처(68/66 중복 패턴 재현)가 전부 parse를 통과한다", () => {
+  it("합성 픽스처(68/66 중복 패턴 재현 + CLI 2.1.353 builtin 2건)가 전부 parse를 통과한다", () => {
     const raw = readFixtureJson("harness/plugin-list.sample.json");
     const parsed = parsePluginList(raw);
-    expect(parsed).toHaveLength(4);
+    expect(parsed).toHaveLength(6);
+    expect(parsed.filter(isBuiltinPluginListEntry).map((e) => e.id)).toEqual(["demo-builtin@builtin", "demo-builtin-off@builtin"]);
     // id 기준 "중복" 2건은 실제로는 프로젝트별 local-scope 설치다 (P1-13, AC-0.3 실측과 동일한 형)
-    const localDupes = parsed.filter((e) => e.id === "demo-local@demo-marketplace");
+    const installed = parsed.filter((e): e is PluginListEntry => !isBuiltinPluginListEntry(e));
+    const localDupes = installed.filter((e) => e.id === "demo-local@demo-marketplace");
     expect(localDupes).toHaveLength(2);
     expect(new Set(localDupes.map((e) => e.projectPath))).toEqual(
       new Set(["/synthetic/projects/alpha", "/synthetic/projects/beta"]),
@@ -130,6 +141,108 @@ describe("plugin-list.schema — 착수 조건 C1 (AC-0.3 정정 스키마)", ()
     const raw = readFixtureJson("harness/plugin-list.sample.json") as Record<string, unknown>[];
     const withDrift = { ...raw[0], future_unexpected_field: true };
     expect(PluginListEntrySchema.safeParse(withDrift).success).toBe(false);
+  });
+});
+
+describe("plugin-list.schema — CLI 2.1.353 드리프트(builtin 항목 · mcpServerNamespace)", () => {
+  const installed = {
+    id: "demo-plugin@demo-marketplace",
+    version: "1.0.0",
+    scope: "user",
+    enabled: true,
+    installPath: "/synthetic/x",
+    installedAt: "2026-08-01T00:00:00.000Z",
+    lastUpdated: "2026-08-01T00:00:00.000Z",
+  };
+  const builtin = {
+    id: "demo-builtin@builtin",
+    version: "unknown",
+    scope: "user",
+    enabled: true,
+    displayName: "Demo Builtin",
+    summary: "Synthetic",
+    category: "demo-category",
+    defaultEnabled: true,
+  };
+  /** 실패 메시지 목록 — 거부가 어느 항목 형태로 판정됐는지까지 단언하려고 꺼낸다. */
+  function issueMessages(data: unknown): string[] {
+    const result = PluginListSchema.safeParse(data);
+    expect(result.success).toBe(false);
+    return result.success ? [] : result.error.issues.map((i) => i.message);
+  }
+
+  it("mcpServerNamespace(문자열)를 설치형 항목에서 받는다 — 문자열이 아니면 거부", () => {
+    const entry = { ...installed, mcpServers: {}, mcpServerNamespace: "demo-ns" };
+    expect(PluginListEntrySchema.safeParse(entry).success).toBe(true);
+    expect(PluginListEntrySchema.safeParse({ ...entry, mcpServerNamespace: 1 }).success).toBe(false);
+  });
+
+  it("mcpServerNamespace는 한 방향만 강제한다 — namespace만 있으면 거부, mcpServers만 있으면(이전 CLI 형태) 통과", () => {
+    const nsOnly = PluginListEntrySchema.safeParse({ ...installed, mcpServerNamespace: "demo-ns" });
+    expect(nsOnly.success).toBe(false);
+    expect(nsOnly.success ? [] : nsOnly.error.issues.map((i) => i.message)).toContain("mcpServerNamespace requires mcpServers");
+    expect(PluginListEntrySchema.safeParse({ ...installed, mcpServers: { s: {} } }).success).toBe(true);
+  });
+
+  it("partitionPluginListItems — 설치형 목록에 builtin이 하나도 없고, 뺀 건수를 정확히 센다", () => {
+    const items = parsePluginList([installed, builtin, { ...builtin, id: "demo-builtin-b@builtin" }]);
+    const { installed: kept, builtinExcluded } = partitionPluginListItems(items);
+    expect(kept.map((e) => e.id)).toEqual(["demo-plugin@demo-marketplace"]);
+    expect(kept.some((e) => e.id.endsWith("@builtin"))).toBe(false);
+    expect(builtinExcluded).toBe(2);
+    // 반대 축 — builtin이 없으면 전부 남고 0건이다
+    expect(partitionPluginListItems(parsePluginList([installed]))).toEqual({ installed: [installed], builtinExcluded: 0 });
+  });
+
+  it("noteDetails의 새 type `dependencies-refused`({type, plugin})를 받는다", () => {
+    const entry = { ...installed, notes: ["x"], noteDetails: [{ type: "dependencies-refused", plugin: "dep@demo-marketplace" }] };
+    expect(PluginListEntrySchema.safeParse(entry).success).toBe(true);
+  });
+
+  it("builtin 항목은 installPath·installedAt·lastUpdated 없이 통과하고 hasUserConfig는 선택이다", () => {
+    const parsed = parsePluginList([builtin, { ...builtin, id: "demo-builtin-b@builtin", hasUserConfig: true }]);
+    expect(parsed).toHaveLength(2);
+    expect(parsed.every(isBuiltinPluginListEntry)).toBe(true);
+  });
+
+  it("builtin 전용 키는 타입이 틀리거나 빠지면 거부된다(관측한 builtin 전부에 있었다)", () => {
+    for (const key of ["displayName", "summary", "category", "defaultEnabled"] as const) {
+      const missing: Record<string, unknown> = { ...builtin };
+      delete missing[key];
+      expect(BuiltinPluginListEntrySchema.safeParse(missing).success).toBe(false);
+    }
+    expect(BuiltinPluginListEntrySchema.safeParse({ ...builtin, defaultEnabled: "true" }).success).toBe(false);
+    expect(BuiltinPluginListEntrySchema.safeParse({ ...builtin, category: 1 }).success).toBe(false);
+    expect(BuiltinPluginListEntrySchema.safeParse({ ...builtin, scope: "project" }).success).toBe(false);
+  });
+
+  it("fail-closed — `@builtin` id인데 installPath가 있으면 거부하고, 메시지가 builtin 형태로 판정했음을 알린다", () => {
+    const messages = issueMessages([{ ...builtin, installPath: "/synthetic/x" }]);
+    expect(messages.some((m) => m.startsWith("[builtin 항목 형태(id가 @builtin)]") && m.includes("installPath"))).toBe(true);
+  });
+
+  it("fail-closed — 사용자 마켓플레이스 이름이 builtin인 설치형 항목(installPath·날짜 보유)도 builtin 형태로 판정돼 거부된다(미측정 경우)", () => {
+    const messages = issueMessages([{ ...installed, id: "demo-plugin@builtin" }]);
+    expect(messages.every((m) => m.startsWith("[builtin 항목 형태(id가 @builtin)]"))).toBe(true);
+  });
+
+  it("설치형 항목에서 installPath가 빠지면 여전히 거부된다 — 부재를 허용하는 것은 @builtin뿐이다", () => {
+    const missing: Record<string, unknown> = { ...installed };
+    delete missing.installPath;
+    const messages = issueMessages([missing]);
+    expect(messages.some((m) => m.startsWith("[설치형 항목 형태]"))).toBe(true);
+  });
+
+  it("builtin 전용 키가 설치형 항목에 붙으면 strict가 거부한다", () => {
+    for (const key of ["displayName", "summary", "category", "defaultEnabled"] as const) {
+      expect(PluginListEntrySchema.safeParse({ ...installed, [key]: builtin[key] }).success).toBe(false);
+    }
+  });
+
+  it("이슈 경로에 항목 인덱스가 붙는다 — 여러 항목 중 어느 것인지 진단할 수 있다", () => {
+    const result = PluginListSchema.safeParse([installed, { ...builtin, installPath: "/synthetic/x" }]);
+    expect(result.success).toBe(false);
+    expect(result.success ? [] : result.error.issues.map((i) => i.path[0])).toContain(1);
   });
 });
 

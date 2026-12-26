@@ -128,6 +128,27 @@ describe("cli — ctk init / ctk scan 왕복 (Step 2)", () => {
 
     // git 커밋이 실제로 생겼는지(로그 안 남기고 커밋 여부만 파일시스템으로 확인).
     expect(existsSync(path.join(summary.catalogPath, ".git"))).toBe(true);
+    expect(summary.builtinPluginsExcluded).toBe(0);
+  });
+
+  it("CLI 2.1.353 builtin 항목 — scan은 멈추지 않고, 자산에 넣지 않으며, 제외 건수를 요약에 싣는다", async () => {
+    await runInit({});
+    const builtin = {
+      id: "demo-builtin@builtin",
+      version: "unknown",
+      scope: "user",
+      enabled: true,
+      displayName: "Demo Builtin",
+      summary: "Synthetic",
+      category: "demo-category",
+      defaultEnabled: true,
+    };
+    const withBuiltin = JSON.stringify([...(JSON.parse(PLUGIN_LIST_STDOUT) as unknown[]), builtin]);
+    const summary = await runScan({ spawnFn: fakeSpawn(withBuiltin) });
+    expect(summary.builtinPluginsExcluded).toBe(1);
+    expect(summary.assetCounts.plugin).toBe(1);
+    // 번들 수집이 builtin id를 받지 않았다 — 받았다면 "installPath를 읽지 못했다" 경고가 났다
+    expect(summary.warnings.some((w) => w.includes("@builtin"))).toBe(false);
   });
 
   it("두 번째 scan은 새 스냅샷 파일을 append하고(덮어쓰지 않고) doctor --drift가 diff를 계산한다", async () => {
